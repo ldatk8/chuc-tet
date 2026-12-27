@@ -24,9 +24,12 @@ const WWW_REGEX = /\bwww\.[a-z0-9-]+/i;
 const BLOCKED_DOMAIN_REGEX =
   /\b[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.(?:com|vn|net|org|xyz|info|io|me|ly|gg|app|dev|shop|online|site|club|link|click|vip|top|cc|co|edu|gov|tv|ai)(?=$|[^a-z0-9\p{L}])/iu;
 
+function getAuthSecret(): string {
+  return process.env.AUTH_SECRET || DEFAULT_FALLBACK_SECRET;
+}
+
 function getJwtSecretKey(): Uint8Array {
-  const secret = process.env.AUTH_SECRET || DEFAULT_FALLBACK_SECRET;
-  return new TextEncoder().encode(secret);
+  return new TextEncoder().encode(getAuthSecret());
 }
 
 function dedupeRecentSlugs(slugs: string[]): string[] {
@@ -66,6 +69,17 @@ export function generateOwnerCode(): string {
 
 export function normalizeOwnerCode(code: string): string {
   return code.trim().toUpperCase().replace(/[^A-Z0-9]/g, '');
+}
+
+export function computeOwnerCodeLookup(code: string): string {
+  const normalized = normalizeOwnerCode(code);
+  if (!normalized) {
+    return '';
+  }
+  return crypto
+    .createHmac('sha256', getAuthSecret())
+    .update(`owner-code-lookup:v1:${normalized}`)
+    .digest('hex');
 }
 
 export function hashOwnerCode(code: string): string {
@@ -171,6 +185,36 @@ export async function grantOwnerCookieForSlug(slug: string): Promise<void> {
   const updatedSlugs = dedupeRecentSlugs([...existingSlugs, trimmedSlug]);
   const token = await signOwnerSlugsToken(updatedSlugs);
 
+  cookieStore.set(OWNER_COOKIE_NAME, token, {
+    httpOnly: true,
+    sameSite: 'lax',
+    secure: process.env.NODE_ENV === 'production',
+    path: '/',
+    maxAge: OWNER_COOKIE_MAX_AGE_SEC,
+  });
+}
+
+export async function revokeOwnerCookieForSlug(slug: string): Promise<void> {
+  const trimmedSlug = slug.trim();
+  if (!trimmedSlug) {
+    return;
+  }
+
+  const cookieStore = await cookies();
+  const currentValue = cookieStore.get(OWNER_COOKIE_NAME)?.value;
+  if (!currentValue) {
+    return;
+  }
+
+  const existingSlugs = await verifyOwnerSlugsToken(currentValue);
+  const remainingSlugs = existingSlugs.filter((item) => item !== trimmedSlug);
+
+  if (remainingSlugs.length === 0) {
+    cookieStore.delete(OWNER_COOKIE_NAME);
+    return;
+  }
+
+  const token = await signOwnerSlugsToken(remainingSlugs);
   cookieStore.set(OWNER_COOKIE_NAME, token, {
     httpOnly: true,
     sameSite: 'lax',

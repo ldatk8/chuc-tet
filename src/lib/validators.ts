@@ -9,8 +9,12 @@ import {
   MIN_ITEMS_PER_WISH,
   MIN_WISH_MESSAGE_LENGTH,
 } from '@/lib/constants';
-import { containsBlockedUrl, sanitizePlainText } from '@/lib/security';
-import { TET_ITEM_IDS } from '@/lib/tet-items';
+import {
+  containsBlockedUrl,
+  normalizeOwnerCode,
+  sanitizePlainText,
+} from '@/lib/security';
+import { TET_ITEM_IDS, TET_ITEM_MAP } from '@/lib/tet-items';
 
 const FUTURE_SKEW_TOLERANCE_MS = 5000;
 
@@ -45,7 +49,7 @@ export const createHouseSchema = z.object({
     })
     .optional(),
   theme: houseThemeSchema,
-  lockUntilGiaoThua: z.boolean().default(false),
+  lockUntilGiaoThua: z.boolean().optional().transform(() => true),
 });
 
 export const updateHouseSchema = z
@@ -61,14 +65,12 @@ export const updateHouseSchema = z
       })
       .optional(),
     theme: houseThemeSchema.optional(),
-    lockUntilGiaoThua: z.boolean().optional(),
     isAcceptingWishes: z.boolean().optional(),
   })
   .refine(
     (data) =>
       data.title !== undefined ||
       data.theme !== undefined ||
-      data.lockUntilGiaoThua !== undefined ||
       data.isAcceptingWishes !== undefined,
     {
       message: 'Cần ít nhất một trường để cập nhật.',
@@ -80,7 +82,10 @@ export const verifyOwnerCodeSchema = z.object({
     .string()
     .trim()
     .min(8, { message: 'Mã quản lý không hợp lệ.' })
-    .max(32, { message: 'Mã quản lý không hợp lệ.' }),
+    .max(32, { message: 'Mã quản lý không hợp lệ.' })
+    .refine((val) => normalizeOwnerCode(val).length >= 8, {
+      message: 'Mã quản lý không hợp lệ.',
+    }),
 });
 
 export const createWishSchema = z
@@ -102,7 +107,25 @@ export const createWishSchema = z
       })
       .max(MAX_ITEMS_PER_WISH, {
         message: `Mỗi lời chúc chọn tối đa ${MAX_ITEMS_PER_WISH} vật phẩm Tết.`,
-      }),
+      })
+      .refine(
+        (items) => {
+          const seenFixed = new Set<string>();
+          for (const id of items) {
+            if (TET_ITEM_MAP[id]?.isFixedUnique) {
+              if (seenFixed.has(id)) {
+                return false;
+              }
+              seenFixed.add(id);
+            }
+          }
+          return true;
+        },
+        {
+          message:
+            'Không thể chọn trùng món đồ cố định trong cùng một lời chúc.',
+        }
+      ),
     cardTemplate: cardTemplateSchema,
     message: z
       .string()

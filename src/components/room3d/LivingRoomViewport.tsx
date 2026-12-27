@@ -2,56 +2,107 @@
 
 import { useEffect, useState } from 'react';
 import dynamic from 'next/dynamic';
+import Image from 'next/image';
+import { CuteTetLoader } from '@/components/ui/CuteTetLoader';
 import type { Room3DProps } from './types';
 
 const LOADING_STAGES = [
   'Đang mở cửa đón khách xông đất...',
-  'Pha ấm trà sen nóng hổi...',
-  'Sắp xếp mâm ngũ quả & thắp sáng đèn lồng...',
-  'Treo bao lì xì lên cành đào xuân...',
+  'Đang kê bàn trà & tủ chè gỗ...',
+  'Đang bày mâm ngũ quả & cây đào...',
+  'Đang treo bao lì xì từng món một...',
 ] as const;
 
-function RoomLoadingSkeleton() {
+function RoomLoadingSkeleton({ posterSrc }: { posterSrc?: string }) {
   const [stageIndex, setStageIndex] = useState(0);
 
   useEffect(() => {
     const timer = window.setInterval(() => {
       setStageIndex((prev) => (prev + 1) % LOADING_STAGES.length);
-    }, 1400);
+    }, 1500);
     return () => window.clearInterval(timer);
   }, []);
 
-  const progressPercent = 28 + stageIndex * 21;
+  const progressPercent = 24 + stageIndex * 22;
 
   return (
-    <div className="flex h-full min-h-[360px] w-full flex-col items-center justify-center rounded-3xl border border-amber-300/35 bg-gradient-to-br from-[#2d121d]/95 via-[#3f1823]/90 to-[#241019]/95 p-6 text-center backdrop-blur-sm">
-      <div className="relative mb-4 flex h-16 w-16 items-center justify-center rounded-2xl border border-amber-300/40 bg-red-800/35 shadow-lg">
-        <span className="animate-bounce text-3xl" aria-hidden="true">
-          🏮
-        </span>
-      </div>
-      <p className="text-sm font-semibold text-[#ffd98a] transition-opacity duration-300">
-        {LOADING_STAGES[stageIndex]}
-      </p>
-      <p className="mt-1.5 text-xs text-[#e0c7cc]">
-        Không gian 3D đang được bày biện nhẹ nhàng để máy chạy mượt nhất
-      </p>
-      <div className="mt-4 h-1.5 w-48 overflow-hidden rounded-full bg-[#1a0a10]">
-        <div
-          className="h-full rounded-full bg-gradient-to-r from-[#d62828] via-[#f5c16c] to-[#d62828] transition-all duration-700"
-          style={{ width: `${Math.min(progressPercent, 92)}%` }}
+    <div className="relative flex h-full min-h-[310px] w-full flex-col items-center justify-center overflow-hidden rounded-3xl border border-amber-300/35 bg-gradient-to-br from-[#2d121d]/95 via-[#3f1823]/90 to-[#241019]/95 p-4 text-center">
+      {posterSrc ? (
+        <Image
+          src={posterSrc}
+          alt=""
+          fill
+          priority
+          sizes="100vw"
+          className="pointer-events-none scale-105 object-cover opacity-55 blur-[2px]"
+          aria-hidden="true"
         />
-      </div>
+      ) : (
+        <div
+          className="pointer-events-none absolute inset-0 overflow-hidden"
+          aria-hidden="true"
+        >
+          <div className="absolute -bottom-10 left-1/2 h-52 w-80 -translate-x-1/2 rounded-full bg-[#b83a2d]/25 blur-3xl" />
+          <div className="absolute top-1/4 left-1/4 h-36 w-36 rounded-full bg-[#f48fa8]/25 blur-3xl" />
+          <div className="absolute top-1/3 right-1/4 h-32 w-32 rounded-full bg-[#f5c16c]/22 blur-3xl" />
+        </div>
+      )}
+
+      <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#1a0a11]/75 via-[#1a0a11]/25 to-[#1a0a11]/45" />
+
+      <CuteTetLoader
+        title={LOADING_STAGES[stageIndex]}
+        progressPercent={Math.min(progressPercent, 92)}
+      />
     </div>
   );
 }
 
 const LivingRoomCanvasDynamic = dynamic(() => import('./LivingRoomCanvas'), {
   ssr: false,
-  loading: () => <RoomLoadingSkeleton />,
+  loading: () => <RoomLoadingSkeleton posterSrc="/preview-room-v2.jpg" />,
 });
 
 export function LivingRoomViewport(props: Room3DProps) {
+  const { deferMountMs = 0, paused = false, posterSrc } = props;
+  const [shouldMount, setShouldMount] = useState(deferMountMs <= 0);
+
+  useEffect(() => {
+    if (shouldMount || paused) {
+      return;
+    }
+
+    let cancelled = false;
+    let idleId: number | undefined;
+
+    const mount = () => {
+      if (!cancelled) {
+        setShouldMount(true);
+      }
+    };
+
+    const timeoutId = window.setTimeout(() => {
+      if (cancelled) return;
+      if (typeof window.requestIdleCallback === 'function') {
+        idleId = window.requestIdleCallback(mount, { timeout: 900 });
+      } else {
+        mount();
+      }
+    }, deferMountMs);
+
+    return () => {
+      cancelled = true;
+      window.clearTimeout(timeoutId);
+      if (idleId !== undefined && typeof window.cancelIdleCallback === 'function') {
+        window.cancelIdleCallback(idleId);
+      }
+    };
+  }, [shouldMount, paused, deferMountMs]);
+
+  if (!shouldMount) {
+    return <RoomLoadingSkeleton posterSrc={posterSrc} />;
+  }
+
   return <LivingRoomCanvasDynamic {...props} />;
 }
 

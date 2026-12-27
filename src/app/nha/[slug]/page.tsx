@@ -1,7 +1,9 @@
 import { Suspense } from 'react';
 import type { Metadata } from 'next';
+import Image from 'next/image';
 import { notFound } from 'next/navigation';
 import { HouseExperience } from '@/components/house/HouseExperience';
+import { CuteTetLoader } from '@/components/ui/CuteTetLoader';
 import { checkIsHouseOwner, isGoogleAuthConfigured } from '@/lib/auth';
 import { serializeHouseForViewer, serializeWishForViewer } from '@/lib/dal';
 import { getCachedHouseSnapshot } from '@/lib/house-cache';
@@ -26,24 +28,24 @@ export async function generateMetadata(): Promise<Metadata> {
 
 function HousePageSkeleton() {
   return (
-    <div className="flex h-dvh w-full flex-col items-center justify-center bg-[#1c0d14] px-6 text-center">
-      <div className="tet-glass animate-fade-up flex max-w-sm flex-col items-center rounded-3xl px-8 py-9">
-        <div className="animate-float mb-4 text-5xl" aria-hidden="true">
-          🏮
-        </div>
-        <h1 className="font-serif text-xl font-bold text-[#ffd98a]">
-          Đang mở cửa đón khách xông đất...
-        </h1>
-        <p className="mt-2 text-xs leading-relaxed text-[#d8bfc4]">
-          Phòng khách Tết đang được bài trí từ từ: pha ấm trà sen, bày mâm ngũ quả và thắp sáng đèn lồng xuân.
-        </p>
-        <div className="mt-5 h-1.5 w-44 overflow-hidden rounded-full bg-[#3a1624]">
-          <div className="h-full w-2/3 animate-pulse rounded-full bg-gradient-to-r from-[#d62828] via-[#f5c16c] to-[#d62828]" />
-        </div>
-        <p className="mt-3 text-[11px] text-[#c7a7ae]">
-          Nếu đang sát giờ Giao thừa, xin chờ chút nhé — không khí xuân sắp hiện ra ✨
-        </p>
-      </div>
+    <div className="relative flex h-dvh w-full flex-col items-center justify-center overflow-hidden bg-[#1c0d14] px-6 text-center">
+      <Image
+        src="/preview-room-v2.jpg"
+        alt=""
+        fill
+        priority
+        sizes="100vw"
+        className="pointer-events-none scale-105 object-cover opacity-35 blur-[3px]"
+        aria-hidden="true"
+      />
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#16080e]/90 via-[#1c0d14]/55 to-[#16080e]/75"
+      />
+      <CuteTetLoader
+        title="Đang mở cửa đón khách xông đất..."
+        subtitle="Pha ấm trà sen, bày mâm ngũ quả và thắp sáng đèn lồng xuân..."
+      />
     </div>
   );
 }
@@ -82,7 +84,7 @@ async function HouseLoader({
   const initialWishes = wishes.map((wish) =>
     serializeWishForViewer(wish, {
       isOwner,
-      lockUntilGiaoThua: house.lockUntilGiaoThua,
+      lockUntilGiaoThua: true,
       unlockAt,
       now,
     })

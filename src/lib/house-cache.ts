@@ -73,7 +73,7 @@ export async function getCachedHouseSnapshot(
       title: house.title,
       theme: house.theme as HouseTheme,
       ownerGoogleSub: house.ownerGoogleSub ?? null,
-      lockUntilGiaoThua: house.lockUntilGiaoThua,
+      lockUntilGiaoThua: true,
       unlockAt: new Date(house.unlockAt).toISOString(),
       isAcceptingWishes: house.isAcceptingWishes,
       wishCount: house.wishCount,

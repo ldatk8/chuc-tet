@@ -111,7 +111,7 @@ export function serializeHouseForViewer(
     ownerName: house.ownerName,
     title: house.title,
     theme: house.theme,
-    lockUntilGiaoThua: house.lockUntilGiaoThua,
+    lockUntilGiaoThua: true,
     unlockAt: toIsoString(house.unlockAt),
     isAcceptingWishes: house.isAcceptingWishes,
     wishCount: house.wishCount,

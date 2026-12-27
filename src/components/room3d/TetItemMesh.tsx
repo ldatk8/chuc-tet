@@ -15,6 +15,31 @@ import * as THREE from 'three';
 import type { RoomSlot } from '@/lib/room-slots';
 import { TET_ITEM_MAP, type TetItemId } from '@/lib/tet-items';
 import type { PublicWishDTO, WishPlacementDTO } from '@/types/house';
+import {
+  BoMeDonXuanModel,
+  EmBeAoDaiModel,
+  OngBaQuayQuanModel,
+} from './ChibiFamily';
+import {
+  createTaperedBranchGeometry,
+  getBanhChungLeafTexture,
+  getBanhTetSliceTexture,
+  getBrocadeTexture,
+  getCalligraphyTexture,
+  getCatFaceTexture,
+  getCuppedBlossomGeometry,
+  getFanArtTexture,
+  getLanternSilkTexture,
+  getLeafGeometry,
+  getPapayaTexture,
+  getPleatedFanGeometry,
+  getPomeloLocTexture,
+  getPorcelainBlueWhiteTexture,
+  getRoundedSlabGeometry,
+  getSyceeBoatGeometry,
+  getWatermelonTexture,
+  getWoodGrainTexture,
+} from './textures';
 
 export interface TetItemMeshProps {
   wish: PublicWishDTO;
@@ -58,754 +83,786 @@ function GlbModel({ path }: { path: string }) {
   return <primitive object={scene} />;
 }
 
-// === PROCEDURAL CANVAS TEXTURES ===
+// ============================================================================
+// CACHED SCULPTED LATHE & CURVE GEOMETRIES FOR TET OBJECTS
+// ============================================================================
+const ITEM_GEO_CACHE = new Map<string, THREE.BufferGeometry>();
 
-function createCalligraphyTexture(
-  bgColor: string,
-  textColor: string,
-  text: string,
-  borderColor?: string,
-  width = 256,
-  height = 256,
-  fontSize = 112
-): THREE.CanvasTexture {
-  const canvas = document.createElement('canvas');
-  canvas.width = width;
-  canvas.height = height;
-  const ctx = canvas.getContext('2d');
-
-  if (ctx) {
-    ctx.fillStyle = bgColor;
-    ctx.fillRect(0, 0, width, height);
-
-    if (borderColor) {
-      ctx.strokeStyle = borderColor;
-      ctx.lineWidth = Math.max(6, Math.round(Math.min(width, height) * 0.04));
-      ctx.strokeRect(10, 10, width - 20, height - 20);
-    }
-
-    ctx.fillStyle = textColor;
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    ctx.font = `700 ${fontSize}px Georgia, "Times New Roman", serif`;
-
-    const lines = text.split('\n');
-    const lineHeight = fontSize * 1.12;
-    const startY = height / 2 - ((lines.length - 1) * lineHeight) / 2;
-    lines.forEach((line, idx) => {
-      ctx.fillText(line, width / 2, startY + idx * lineHeight);
-    });
-  }
-
-  const tex = new THREE.CanvasTexture(canvas);
-  tex.colorSpace = THREE.SRGBColorSpace;
-  tex.needsUpdate = true;
-  return tex;
+function getCachedGeo(
+  key: string,
+  factory: () => THREE.BufferGeometry
+): THREE.BufferGeometry {
+  const existing = ITEM_GEO_CACHE.get(key);
+  if (existing) return existing;
+  const created = factory();
+  ITEM_GEO_CACHE.set(key, created);
+  return created;
 }
 
-function createPomeloLocTexture(): THREE.CanvasTexture {
-  const size = 256;
-  const canvas = document.createElement('canvas');
-  canvas.width = size;
-  canvas.height = size;
-  const ctx = canvas.getContext('2d');
-
-  if (ctx) {
-    const grad = ctx.createRadialGradient(
-      size * 0.42,
-      size * 0.36,
-      14,
-      size * 0.5,
-      size * 0.5,
-      size * 0.62
-    );
-    grad.addColorStop(0, '#e33238');
-    grad.addColorStop(0.55, '#b81a21');
-    grad.addColorStop(1, '#7f0d14');
-    ctx.fillStyle = grad;
-    ctx.fillRect(0, 0, size, size);
-
-    // Subtle citrus peel dimples
-    ctx.fillStyle = 'rgba(255, 220, 180, 0.06)';
-    for (let i = 0; i < 110; i += 1) {
-      const px = ((i * 73) % size);
-      const py = ((i * 137) % size);
-      ctx.beginPath();
-      ctx.arc(px, py, 2.2, 0, Math.PI * 2);
-      ctx.fill();
-    }
-
-    // Golden embossed "Lộc" on front equator
-    ctx.save();
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    ctx.font = 'bold italic 68px Georgia, "Times New Roman", serif';
-    ctx.fillStyle = 'rgba(90, 20, 10, 0.45)';
-    ctx.fillText('Lộc', size / 2 + 2, size / 2 + 4);
-    ctx.fillStyle = '#f8d262';
-    ctx.fillText('Lộc', size / 2, size / 2);
-    ctx.strokeStyle = '#ffebb0';
-    ctx.lineWidth = 1.5;
-    ctx.strokeText('Lộc', size / 2, size / 2);
-    ctx.restore();
-  }
-
-  const tex = new THREE.CanvasTexture(canvas);
-  tex.colorSpace = THREE.SRGBColorSpace;
-  tex.needsUpdate = true;
-  return tex;
+function getPedestalDishGeo(radius: number): THREE.BufferGeometry {
+  return getCachedGeo(`dish:${radius.toFixed(3)}`, () => {
+    const pts = [
+      new THREE.Vector2(0.002, 0.0),
+      new THREE.Vector2(radius * 0.56, 0.0),
+      new THREE.Vector2(radius * 0.6, 0.018),
+      new THREE.Vector2(radius * 0.48, 0.042),
+      new THREE.Vector2(radius * 0.88, 0.068),
+      new THREE.Vector2(radius, 0.095),
+      new THREE.Vector2(radius * 0.96, 0.105),
+      new THREE.Vector2(radius * 0.78, 0.078),
+      new THREE.Vector2(0.002, 0.068),
+    ];
+    return new THREE.LatheGeometry(pts, 28);
+  });
 }
 
-function createWatermelonTexture(): THREE.CanvasTexture {
-  const w = 256;
-  const h = 128;
-  const canvas = document.createElement('canvas');
-  canvas.width = w;
-  canvas.height = h;
-  const ctx = canvas.getContext('2d');
-
-  if (ctx) {
-    ctx.fillStyle = '#2d6a3e';
-    ctx.fillRect(0, 0, w, h);
-
-    ctx.fillStyle = '#1b4528';
-    for (let x = 0; x < w; x += 28) {
-      ctx.beginPath();
-      ctx.moveTo(x, 0);
-      ctx.bezierCurveTo(x + 8, h * 0.33, x - 6, h * 0.66, x + 4, h);
-      ctx.lineTo(x + 14, h);
-      ctx.bezierCurveTo(x + 4, h * 0.66, x + 18, h * 0.33, x + 10, 0);
-      ctx.closePath();
-      ctx.fill();
-    }
-
-    // Red diamond "Phúc" sticker
-    ctx.save();
-    ctx.translate(w * 0.5, h * 0.5);
-    ctx.rotate(Math.PI / 4);
-    ctx.fillStyle = '#c81d25';
-    ctx.fillRect(-20, -20, 40, 40);
-    ctx.strokeStyle = '#f4c95d';
-    ctx.lineWidth = 2.5;
-    ctx.strokeRect(-17, -17, 34, 34);
-    ctx.rotate(-Math.PI / 4);
-    ctx.fillStyle = '#ffe58f';
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    ctx.font = 'bold 14px Georgia, serif';
-    ctx.fillText('Phúc', 0, 1);
-    ctx.restore();
-  }
-
-  const tex = new THREE.CanvasTexture(canvas);
-  tex.colorSpace = THREE.SRGBColorSpace;
-  tex.needsUpdate = true;
-  return tex;
+function getCeramicPlateGeo(radius: number): THREE.BufferGeometry {
+  return getCachedGeo(`plate:${radius.toFixed(3)}`, () => {
+    const pts = [
+      new THREE.Vector2(0.002, 0.0),
+      new THREE.Vector2(radius * 0.72, 0.0),
+      new THREE.Vector2(radius * 0.84, 0.016),
+      new THREE.Vector2(radius, 0.046),
+      new THREE.Vector2(radius * 0.96, 0.052),
+      new THREE.Vector2(radius * 0.76, 0.028),
+      new THREE.Vector2(0.002, 0.025),
+    ];
+    return new THREE.LatheGeometry(pts, 24);
+  });
 }
 
-function createCuteFaceTexture(
-  skinColor: string,
-  withBeard = false,
-  withGlasses = false
-): THREE.CanvasTexture {
-  const size = 128;
-  const canvas = document.createElement('canvas');
-  canvas.width = size;
-  canvas.height = size;
-  const ctx = canvas.getContext('2d');
-
-  if (ctx) {
-    ctx.fillStyle = skinColor;
-    ctx.fillRect(0, 0, size, size);
-
-    // Rosy cheeks
-    ctx.fillStyle = 'rgba(235, 118, 112, 0.45)';
-    ctx.beginPath();
-    ctx.ellipse(38, 74, 10, 6, 0, 0, Math.PI * 2);
-    ctx.ellipse(90, 74, 10, 6, 0, 0, Math.PI * 2);
-    ctx.fill();
-
-    // Smiling eyes
-    ctx.fillStyle = '#2d1c16';
-    ctx.beginPath();
-    ctx.arc(46, 56, 5, 0, Math.PI * 2);
-    ctx.arc(82, 56, 5, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.fillStyle = '#ffffff';
-    ctx.beginPath();
-    ctx.arc(47.5, 54.5, 1.8, 0, Math.PI * 2);
-    ctx.arc(83.5, 54.5, 1.8, 0, Math.PI * 2);
-    ctx.fill();
-
-    if (withGlasses) {
-      ctx.strokeStyle = '#6c5233';
-      ctx.lineWidth = 2.6;
-      ctx.beginPath();
-      ctx.arc(46, 56, 11, 0, Math.PI * 2);
-      ctx.stroke();
-      ctx.beginPath();
-      ctx.arc(82, 56, 11, 0, Math.PI * 2);
-      ctx.stroke();
-      ctx.beginPath();
-      ctx.moveTo(57, 56);
-      ctx.lineTo(71, 56);
-      ctx.stroke();
-    }
-
-    // Warm smile
-    ctx.strokeStyle = '#8e3b36';
-    ctx.lineWidth = 3.5;
-    ctx.lineCap = 'round';
-    ctx.beginPath();
-    ctx.arc(64, 70, 12, 0.15 * Math.PI, 0.85 * Math.PI);
-    ctx.stroke();
-
-    if (withBeard) {
-      ctx.fillStyle = '#f2f0ec';
-      ctx.beginPath();
-      ctx.moveTo(46, 86);
-      ctx.quadraticCurveTo(64, 118, 82, 86);
-      ctx.quadraticCurveTo(64, 96, 46, 86);
-      ctx.fill();
-      ctx.beginPath();
-      ctx.ellipse(54, 79, 9, 3.5, -0.2, 0, Math.PI * 2);
-      ctx.ellipse(74, 79, 9, 3.5, 0.2, 0, Math.PI * 2);
-      ctx.fill();
-    }
-  }
-
-  const tex = new THREE.CanvasTexture(canvas);
-  tex.colorSpace = THREE.SRGBColorSpace;
-  tex.needsUpdate = true;
-  return tex;
+function getPomeloGeo(): THREE.BufferGeometry {
+  return getCachedGeo('pomelo:teardrop', () => {
+    // Authentic Vietnamese teardrop/pear-shaped royal pomelo
+    const pts = [
+      new THREE.Vector2(0.003, -0.175),
+      new THREE.Vector2(0.092, -0.17),
+      new THREE.Vector2(0.165, -0.118),
+      new THREE.Vector2(0.188, -0.042),
+      new THREE.Vector2(0.176, 0.036),
+      new THREE.Vector2(0.136, 0.108),
+      new THREE.Vector2(0.082, 0.164),
+      new THREE.Vector2(0.038, 0.198),
+      new THREE.Vector2(0.003, 0.208),
+    ];
+    return new THREE.LatheGeometry(pts, 28);
+  });
 }
 
-function createVaseBlueWhiteTexture(): THREE.CanvasTexture {
-  const w = 256;
-  const h = 128;
-  const canvas = document.createElement('canvas');
-  canvas.width = w;
-  canvas.height = h;
-  const ctx = canvas.getContext('2d');
-
-  if (ctx) {
-    ctx.fillStyle = '#f7f4ec';
-    ctx.fillRect(0, 0, w, h);
-    ctx.fillStyle = '#1d447e';
-    ctx.fillRect(0, 8, w, 12);
-    ctx.fillRect(0, h - 18, w, 10);
-    for (let i = 0; i < 6; i += 1) {
-      const cx = (i + 0.5) * (w / 6);
-      ctx.beginPath();
-      ctx.arc(cx, h / 2, 12, 0, Math.PI * 2);
-      ctx.fillStyle = '#245299';
-      ctx.fill();
-      ctx.beginPath();
-      ctx.arc(cx, h / 2, 5, 0, Math.PI * 2);
-      ctx.fillStyle = '#f7f4ec';
-      ctx.fill();
-    }
-  }
-
-  const tex = new THREE.CanvasTexture(canvas);
-  tex.wrapS = THREE.RepeatWrapping;
-  tex.colorSpace = THREE.SRGBColorSpace;
-  tex.needsUpdate = true;
-  return tex;
+function getPearGeo(): THREE.BufferGeometry {
+  return getCachedGeo('pear:sculpt', () => {
+    const pts = [
+      new THREE.Vector2(0.002, 0.0),
+      new THREE.Vector2(0.055, 0.012),
+      new THREE.Vector2(0.078, 0.055),
+      new THREE.Vector2(0.068, 0.105),
+      new THREE.Vector2(0.046, 0.148),
+      new THREE.Vector2(0.028, 0.175),
+      new THREE.Vector2(0.002, 0.184),
+    ];
+    return new THREE.LatheGeometry(pts, 18);
+  });
 }
 
-// === INDIVIDUAL STYLIZED LOW-POLY / CLAY MODELS ===
+function getCurvedBananaGeo(): THREE.BufferGeometry {
+  return getCachedGeo('banana:curved', () => {
+    const curve = new THREE.CatmullRomCurve3([
+      new THREE.Vector3(0, 0, 0),
+      new THREE.Vector3(0, 0.09, -0.032),
+      new THREE.Vector3(0, 0.195, -0.018),
+      new THREE.Vector3(0, 0.285, 0.042),
+    ]);
+    return createTaperedBranchGeometry(curve, 14, 0.038, 0.014, 7);
+  });
+}
 
-function MamNguQuaBacModel() {
-  const pomeloTex = useMemo(() => createPomeloLocTexture(), []);
+function getBanhTetRollGeo(): THREE.BufferGeometry {
+  return getCachedGeo('banh-tet:roll', () => {
+    // Sculpted banana-leaf roll with subtle waist pinches where bamboo ties cinch tight
+    const pts: THREE.Vector2[] = [new THREE.Vector2(0.002, -0.185)];
+    const steps = 28;
+    for (let i = 0; i <= steps; i += 1) {
+      const t = i / steps;
+      const y = -0.178 + t * 0.356;
+      const endTaper = Math.sin(Math.min(1, t * 5) * (Math.PI / 2)) *
+        Math.sin(Math.min(1, (1 - t) * 5) * (Math.PI / 2));
+      // 4 subtle cinch indentations at bamboo tie intervals
+      const pinch =
+        1 -
+        0.065 *
+          Math.pow(
+            Math.max(
+              Math.exp(-Math.pow((t - 0.2) * 18, 2)),
+              Math.exp(-Math.pow((t - 0.4) * 18, 2)),
+              Math.exp(-Math.pow((t - 0.6) * 18, 2)),
+              Math.exp(-Math.pow((t - 0.8) * 18, 2))
+            ),
+            1
+          );
+      pts.push(new THREE.Vector2(0.084 * endTaper * pinch + 0.004, y));
+    }
+    pts.push(new THREE.Vector2(0.002, 0.185));
+    return new THREE.LatheGeometry(pts, 22);
+  });
+}
+
+// ============================================================================
+// 1 & 2. MÂM NGŨ QUẢ BẮC & NAM (HERO SIDEBOARD CENTERPIECES)
+// ============================================================================
+function RibbonBowFront() {
+  return (
+    <group position={[0, 0.084, 0.37]}>
+      {/* Left & right sculpted silk ribbon loops */}
+      <mesh position={[-0.058, 0.005, 0]} rotation={[0.12, 0.25, 0.22]} scale={[1.25, 0.72, 0.62]} castShadow>
+        <torusGeometry args={[0.042, 0.019, 10, 18]} />
+        <meshStandardMaterial color="#e0222b" roughness={0.32} />
+      </mesh>
+      <mesh position={[0.058, 0.005, 0]} rotation={[0.12, -0.25, -0.22]} scale={[1.25, 0.72, 0.62]} castShadow>
+        <torusGeometry args={[0.042, 0.019, 10, 18]} />
+        <meshStandardMaterial color="#e0222b" roughness={0.32} />
+      </mesh>
+      {/* Center silk knot with gold clasp */}
+      <mesh scale={[1.05, 0.85, 0.9]}>
+        <sphereGeometry args={[0.028, 12, 10]} />
+        <meshStandardMaterial color="#b81720" roughness={0.35} />
+      </mesh>
+      <mesh position={[0, 0, 0.018]}>
+        <sphereGeometry args={[0.016, 10, 8]} />
+        <meshStandardMaterial color="#f5c64c" metalness={0.72} roughness={0.22} />
+      </mesh>
+      {/* Flowing silk ribbon tails */}
+      <mesh position={[-0.036, -0.055, 0.014]} rotation={[0.22, 0, -0.3]} castShadow>
+        <boxGeometry args={[0.03, 0.095, 0.01]} />
+        <meshStandardMaterial color="#cc1b23" roughness={0.34} />
+      </mesh>
+      <mesh position={[0.036, -0.055, 0.014]} rotation={[0.22, 0, 0.3]} castShadow>
+        <boxGeometry args={[0.03, 0.095, 0.01]} />
+        <meshStandardMaterial color="#cc1b23" roughness={0.34} />
+      </mesh>
+    </group>
+  );
+}
+
+function MamNguQuaBacModel() { // calibrated
+  const dishGeo = useMemo(() => getPedestalDishGeo(0.38), []);
+  const pomeloGeo = useMemo(() => getPomeloGeo(), []);
+  const pearGeo = useMemo(() => getPearGeo(), []);
+  const bananaGeo = useMemo(() => getCurvedBananaGeo(), []);
+  const leafGeo = useMemo(() => getLeafGeometry(), []);
+  const blossomGeo = useMemo(() => getCuppedBlossomGeometry(), []);
+
+  const pomeloTex = useMemo(() => getPomeloLocTexture(), []);
   const tagPhucLoc = useMemo(
-    () => createCalligraphyTexture('#b81920', '#ffe078', 'Phúc\nLộc', '#e6b84c', 128, 192, 38),
+    () =>
+      getCalligraphyTexture({
+        bgColor: '#b8171e',
+        textColor: '#ffe484',
+        text: 'Phúc\nLộc',
+        borderColor: '#ebb947',
+        width: 128,
+        height: 192,
+        fontSize: 38,
+      }),
     []
   );
   const tagAnKhang = useMemo(
-    () => createCalligraphyTexture('#b81920', '#ffe078', 'An\nKhang', '#e6b84c', 128, 192, 36),
+    () =>
+      getCalligraphyTexture({
+        bgColor: '#b8171e',
+        textColor: '#ffe484',
+        text: 'An\nKhang',
+        borderColor: '#ebb947',
+        width: 128,
+        height: 192,
+        fontSize: 34,
+      }),
     []
   );
 
-  useEffect(() => () => pomeloTex.dispose(), [pomeloTex]);
-  useEffect(() => () => tagPhucLoc.dispose(), [tagPhucLoc]);
-  useEffect(() => () => tagAnKhang.dispose(), [tagAnKhang]);
-
   const bananas = useMemo(
     () => [
-      { x: -0.27, z: -0.06, rz: 0.42, rx: -0.22 },
-      { x: -0.21, z: -0.14, rz: 0.34, rx: -0.34 },
-      { x: -0.14, z: -0.19, rz: 0.22, rx: -0.44 },
-      { x: -0.07, z: -0.22, rz: 0.1, rx: -0.48 },
-      { x: 0.0, z: -0.23, rz: 0.0, rx: -0.5 },
-      { x: 0.07, z: -0.22, rz: -0.1, rx: -0.48 },
-      { x: 0.14, z: -0.19, rz: -0.22, rx: -0.44 },
-      { x: 0.21, z: -0.14, rz: -0.34, rx: -0.34 },
-      { x: 0.27, z: -0.06, rz: -0.42, rx: -0.22 },
+      { x: -0.28, z: -0.03, ry: -0.65, rz: 0.44, rx: -0.12 },
+      { x: -0.22, z: -0.12, ry: -0.42, rz: 0.34, rx: -0.2 },
+      { x: -0.15, z: -0.18, ry: -0.24, rz: 0.22, rx: -0.25 },
+      { x: -0.075, z: -0.21, ry: -0.1, rz: 0.11, rx: -0.28 },
+      { x: 0.0, z: -0.22, ry: 0.0, rz: 0.0, rx: -0.3 },
+      { x: 0.075, z: -0.21, ry: 0.1, rz: -0.11, rx: -0.28 },
+      { x: 0.15, z: -0.18, ry: 0.24, rz: -0.22, rx: -0.25 },
+      { x: 0.22, z: -0.12, ry: 0.42, rz: -0.34, rx: -0.2 },
+      { x: 0.28, z: -0.03, ry: 0.65, rz: -0.44, rx: -0.12 },
     ],
     []
   );
 
   return (
-    <group>
-      {/* Glossy crimson tray base */}
-      <mesh position={[0, 0.04, 0]} castShadow receiveShadow>
-        <cylinderGeometry args={[0.37, 0.27, 0.08, 22]} />
-        <meshStandardMaterial color="#a6141a" roughness={0.3} metalness={0.08} />
+    <group scale={[1.05, 1.05, 1.05]}>
+      {/* Sculpted glossy crimson pedestal dish (mâm bồng) */}
+      <mesh geometry={dishGeo} castShadow receiveShadow>
+        <meshStandardMaterial color="#a6131a" roughness={0.24} metalness={0.08} />
       </mesh>
-      {/* Glossy crimson silk ribbon collar wrapped around tray */}
-      <mesh position={[0, 0.068, 0]}>
-        <torusGeometry args={[0.345, 0.028, 10, 28]} />
-        <meshStandardMaterial color="#d42129" roughness={0.28} metalness={0.05} />
+      <mesh position={[0, 0.1, 0]} rotation={[Math.PI / 2, 0, 0]}>
+        <torusGeometry args={[0.37, 0.012, 8, 32]} />
+        <meshStandardMaterial color="#e8ba4a" metalness={0.68} roughness={0.24} />
       </mesh>
-      {/* Cute front bow knot */}
-      <group position={[0, 0.072, 0.365]}>
-        <mesh position={[-0.055, 0, 0]} rotation={[0, 0, 0.32]} scale={[1.2, 0.65, 0.55]}>
-          <sphereGeometry args={[0.048, 10, 8]} />
-          <meshStandardMaterial color="#e0242d" roughness={0.3} />
-        </mesh>
-        <mesh position={[0.055, 0, 0]} rotation={[0, 0, -0.32]} scale={[1.2, 0.65, 0.55]}>
-          <sphereGeometry args={[0.048, 10, 8]} />
-          <meshStandardMaterial color="#e0242d" roughness={0.3} />
-        </mesh>
-        <mesh>
-          <sphereGeometry args={[0.028, 10, 8]} />
-          <meshStandardMaterial color="#f0bc42" metalness={0.4} roughness={0.35} />
-        </mesh>
-        {/* Ribbon tails */}
-        <mesh position={[-0.032, -0.05, 0.015]} rotation={[0.2, 0, -0.28]}>
-          <boxGeometry args={[0.028, 0.09, 0.012]} />
-          <meshStandardMaterial color="#c91c23" roughness={0.32} />
-        </mesh>
-        <mesh position={[0.032, -0.05, 0.015]} rotation={[0.2, 0, 0.28]}>
-          <boxGeometry args={[0.028, 0.09, 0.012]} />
-          <meshStandardMaterial color="#c91c23" roughness={0.32} />
-        </mesh>
-      </group>
+      {/* Silk crimson ribbon band wrapping tray */}
+      <mesh position={[0, 0.078, 0]} rotation={[Math.PI / 2, 0, 0]}>
+        <torusGeometry args={[0.355, 0.024, 10, 32]} />
+        <meshStandardMaterial color="#d42028" roughness={0.28} />
+      </mesh>
+      <RibbonBowFront />
 
-      {/* Curved green banana bunch (nải chuối xanh) cradling back & sides */}
+      {/* Curved green banana crown stalk & arching bananas (nải chuối xanh) */}
+      <mesh position={[0, 0.105, -0.195]} rotation={[0.4, 0, Math.PI / 2]}>
+        <capsuleGeometry args={[0.038, 0.36, 6, 10]} />
+        <meshStandardMaterial color="#457a26" roughness={0.62} />
+      </mesh>
       {bananas.map((b, idx) => (
         <group
           key={idx}
-          position={[b.x, 0.14, b.z]}
-          rotation={[b.rx, 0, b.rz]}
+          position={[b.x, 0.105, b.z]}
+          rotation={[b.rx, b.ry, b.rz]}
         >
-          <mesh position={[0, 0.11, 0]} castShadow>
-            <capsuleGeometry args={[0.04, 0.19, 6, 10]} />
-            <meshStandardMaterial color={idx % 2 === 0 ? '#5c9c31' : '#6db038'} roughness={0.48} />
+          <mesh geometry={bananaGeo} castShadow>
+            <meshStandardMaterial
+              color={idx % 2 === 0 ? '#5ea132' : '#70b53b'}
+              roughness={0.4}
+            />
           </mesh>
-          {/* Dark banana tip */}
-          <mesh position={[0, 0.23, 0]}>
-            <sphereGeometry args={[0.014, 6, 6]} />
-            <meshStandardMaterial color="#2f2419" roughness={0.9} />
+          <mesh position={[0, 0.285, 0.044]}>
+            <sphereGeometry args={[0.014, 8, 6]} />
+            <meshStandardMaterial color="#302216" roughness={0.85} />
           </mesh>
         </group>
       ))}
 
-      {/* Star fruit: Large glossy crimson-red pomelo (bưởi đỏ tiến vua) with golden "Lộc" */}
-      <group position={[0, 0.255, 0.015]}>
-        <mesh rotation={[0, -Math.PI / 2, 0]} scale={[1, 0.94, 1]} castShadow>
-          <sphereGeometry args={[0.175, 22, 18]} />
-          <meshStandardMaterial map={pomeloTex} roughness={0.28} metalness={0.04} />
+      {/* Hero fruit: Sculpted teardrop crimson royal pomelo with golden "Lộc" */}
+      <group position={[0, 0.285, 0.018]}>
+        <mesh geometry={pomeloGeo} rotation={[0, Math.PI, 0]} castShadow receiveShadow>
+          <meshStandardMaterial map={pomeloTex} roughness={0.18} metalness={0.04} />
         </mesh>
-        {/* Fresh green leafy citrus stem on top */}
-        <mesh position={[0, 0.185, 0]} rotation={[0.12, 0, -0.08]}>
-          <cylinderGeometry args={[0.01, 0.014, 0.075, 8]} />
-          <meshStandardMaterial color="#4b7c2b" roughness={0.65} />
+        {/* Woody stem & sculpted 3D citrus leaves */}
+        <mesh position={[0, 0.228, 0]} rotation={[0.1, 0, -0.06]}>
+          <cylinderGeometry args={[0.01, 0.015, 0.065, 8]} />
+          <meshStandardMaterial color="#4d7c2b" roughness={0.65} />
         </mesh>
-        <mesh position={[0.058, 0.195, 0.01]} rotation={[0.35, 0.2, -0.58]} scale={[1.3, 0.22, 0.6]}>
-          <sphereGeometry args={[0.055, 10, 8]} />
-          <meshStandardMaterial color="#3c822c" roughness={0.5} />
+        <mesh
+          geometry={leafGeo}
+          position={[0.012, 0.215, 0.01]}
+          rotation={[0.45, 0.2, -1.05]}
+          scale={[1.05, 1.05, 1.05]}
+          castShadow
+        >
+          <meshStandardMaterial color="#39852c" roughness={0.42} />
         </mesh>
-        <mesh position={[-0.052, 0.205, -0.015]} rotation={[-0.25, -0.3, 0.68]} scale={[1.2, 0.22, 0.55]}>
-          <sphereGeometry args={[0.048, 10, 8]} />
-          <meshStandardMaterial color="#4f9937" roughness={0.5} />
-        </mesh>
-      </group>
-
-      {/* Plump golden-yellow pear (left front) */}
-      <group position={[-0.195, 0.165, 0.115]}>
-        <mesh castShadow>
-          <sphereGeometry args={[0.072, 12, 10]} />
-          <meshStandardMaterial color="#e8c43c" roughness={0.38} />
-        </mesh>
-        <mesh position={[0, 0.055, 0]} scale={[0.75, 1, 0.75]}>
-          <sphereGeometry args={[0.055, 10, 8]} />
-          <meshStandardMaterial color="#e8c43c" roughness={0.38} />
+        <mesh
+          geometry={leafGeo}
+          position={[-0.012, 0.22, -0.008]}
+          rotation={[-0.3, -0.25, 1.15]}
+          scale={[0.92, 0.92, 0.92]}
+          castShadow
+        >
+          <meshStandardMaterial color="#4da138" roughness={0.42} />
         </mesh>
       </group>
 
-      {/* Blush-red apple (right front) */}
-      <mesh position={[0.19, 0.165, 0.115]} castShadow>
-        <sphereGeometry args={[0.072, 12, 10]} />
-        <meshStandardMaterial color="#d43f3a" roughness={0.34} />
-      </mesh>
+      {/* Sculpted golden pear (left front) */}
+      <group position={[-0.2, 0.115, 0.12]} rotation={[0.1, 0.2, 0.14]}>
+        <mesh geometry={pearGeo} castShadow>
+          <meshStandardMaterial color="#ecc53b" roughness={0.3} />
+        </mesh>
+        <mesh position={[0, 0.195, 0]}>
+          <cylinderGeometry args={[0.006, 0.008, 0.036, 6]} />
+          <meshStandardMaterial color="#5c3a22" roughness={0.8} />
+        </mesh>
+      </group>
 
-      {/* 4 bright orange tangerines (quýt) */}
+      {/* Glossy blush-red apple (right front) */}
+      <group position={[0.195, 0.185, 0.12]}>
+        <mesh scale={[1.04, 0.94, 1.02]} castShadow>
+          <sphereGeometry args={[0.076, 16, 14]} />
+          <meshStandardMaterial color="#d43530" roughness={0.22} />
+        </mesh>
+        <mesh position={[0, 0.075, 0]} rotation={[0.15, 0, -0.2]}>
+          <cylinderGeometry args={[0.006, 0.008, 0.035, 6]} />
+          <meshStandardMaterial color="#59361e" roughness={0.8} />
+        </mesh>
+        <mesh geometry={leafGeo} position={[0.008, 0.078, 0]} rotation={[0.3, 0.2, -0.95]} scale={[0.55, 0.55, 0.55]}>
+          <meshStandardMaterial color="#479634" roughness={0.45} />
+        </mesh>
+      </group>
+
+      {/* 4 bright glossy orange tangerines (quýt) with green calyx stars */}
       {[
-        [-0.095, 0.135, 0.205, 0.052],
-        [0.088, 0.135, 0.205, 0.05],
-        [-0.24, 0.265, 0.0, 0.046],
-        [0.24, 0.265, 0.0, 0.046],
+        [-0.095, 0.152, 0.215, 0.056],
+        [0.092, 0.152, 0.215, 0.054],
+        [-0.245, 0.278, 0.0, 0.048],
+        [0.245, 0.278, 0.0, 0.048],
       ].map(([x, y, z, r], idx) => (
-        <mesh key={idx} position={[x, y, z]} scale={[1, 0.88, 1]} castShadow>
-          <sphereGeometry args={[r, 12, 10]} />
-          <meshStandardMaterial color="#f57c16" roughness={0.42} />
-        </mesh>
+        <group key={idx} position={[x, y, z]}>
+          <mesh scale={[1.04, 0.86, 1.04]} castShadow>
+            <sphereGeometry args={[r, 14, 12]} />
+            <meshStandardMaterial color="#f57c16" roughness={0.3} />
+          </mesh>
+          <mesh position={[0, r * 0.86, 0]}>
+            <cylinderGeometry args={[0.012, 0.016, 0.01, 6]} />
+            <meshStandardMaterial color="#3c7d2c" roughness={0.6} />
+          </mesh>
+        </group>
       ))}
 
-      {/* Clusters of tiny yellow apricot blossoms (hoa mai) */}
+      {/* True 5-petal yellow Hoa Mai blossoms tucked gracefully around pomelo */}
       {[
-        [-0.15, 0.36, -0.05],
-        [-0.09, 0.41, -0.08],
-        [0.14, 0.37, -0.04],
-        [0.2, 0.32, 0.04],
-        [0.01, 0.43, 0.08],
-      ].map(([x, y, z], idx) => (
-        <mesh key={`mai-${idx}`} position={[x, y, z]}>
-          <dodecahedronGeometry args={[0.026, 0]} />
-          <meshStandardMaterial color="#ffd538" emissive="#f4b41a" emissiveIntensity={0.22} roughness={0.45} />
-        </mesh>
+        { pos: [-0.155, 0.37, -0.04] as [number, number, number], rot: [0.3, -0.4, 0.2] as [number, number, number] },
+        { pos: [-0.095, 0.43, -0.06] as [number, number, number], rot: [0.2, -0.2, 0.5] as [number, number, number] },
+        { pos: [0.145, 0.38, -0.03] as [number, number, number], rot: [0.3, 0.4, -0.2] as [number, number, number] },
+        { pos: [0.21, 0.33, 0.045] as [number, number, number], rot: [0.2, 0.5, 0.3] as [number, number, number] },
+        { pos: [0.02, 0.46, 0.07] as [number, number, number], rot: [0.4, 0.1, -0.3] as [number, number, number] },
+      ].map((f, idx) => (
+        <group key={`mai-${idx}`} position={f.pos} rotation={f.rot} scale={[0.27, 0.27, 0.27]}>
+          <mesh geometry={blossomGeo}>
+            <meshStandardMaterial color="#ffd538" emissive="#f0ae18" emissiveIntensity={0.22} roughness={0.38} />
+          </mesh>
+          <mesh position={[0, 0, 0.025]}>
+            <sphereGeometry args={[0.034, 8, 8]} />
+            <meshStandardMaterial color="#d45e18" roughness={0.4} />
+          </mesh>
+        </group>
       ))}
 
-      {/* Two miniature hanging red-gold calligraphy tags ("Phúc Lộc", "An Khang") */}
-      <group position={[-0.25, 0.34, 0.1]} rotation={[0, 0.25, 0.16]}>
-        <mesh position={[0, 0.04, 0]}>
-          <cylinderGeometry args={[0.004, 0.004, 0.08, 4]} />
-          <meshStandardMaterial color="#f0c04a" metalness={0.5} />
-        </mesh>
-        <mesh position={[0, -0.055, 0]}>
-          <boxGeometry args={[0.075, 0.11, 0.012]} />
-          <meshStandardMaterial map={tagPhucLoc} roughness={0.5} />
-        </mesh>
-      </group>
-      <group position={[0.25, 0.34, 0.1]} rotation={[0, -0.25, -0.16]}>
-        <mesh position={[0, 0.04, 0]}>
-          <cylinderGeometry args={[0.004, 0.004, 0.08, 4]} />
-          <meshStandardMaterial color="#f0c04a" metalness={0.5} />
-        </mesh>
-        <mesh position={[0, -0.055, 0]}>
-          <boxGeometry args={[0.075, 0.11, 0.012]} />
-          <meshStandardMaterial map={tagAnKhang} roughness={0.5} />
-        </mesh>
-      </group>
+      {/* Two hanging crimson-gold calligraphy tags ("Phúc Lộc", "An Khang") */}
+      {[
+        { x: -0.255, ry: 0.26, rz: 0.15, tex: tagPhucLoc },
+        { x: 0.255, ry: -0.26, rz: -0.15, tex: tagAnKhang },
+      ].map((tag, idx) => (
+        <group key={`tag-${idx}`} position={[tag.x, 0.355, 0.105]} rotation={[0, tag.ry, tag.rz]}>
+          <mesh position={[0, 0.04, 0]}>
+            <cylinderGeometry args={[0.004, 0.004, 0.08, 6]} />
+            <meshStandardMaterial color="#f0c04a" metalness={0.68} roughness={0.28} />
+          </mesh>
+          <mesh position={[0, -0.055, 0]} castShadow>
+            <boxGeometry args={[0.078, 0.115, 0.012]} />
+            <meshStandardMaterial map={tag.tex} roughness={0.42} />
+          </mesh>
+          <mesh position={[0, -0.135, 0]}>
+            <cylinderGeometry args={[0.007, 0.016, 0.045, 8]} />
+            <meshStandardMaterial color="#f0b634" roughness={0.5} />
+          </mesh>
+        </group>
+      ))}
     </group>
   );
 }
 
 function MamNguQuaNamModel() {
+  const dishGeo = useMemo(() => getPedestalDishGeo(0.36), []);
+  const leafGeo = useMemo(() => getLeafGeometry(), []);
+  const blossomGeo = useMemo(() => getCuppedBlossomGeometry(), []);
+  const papayaTex = useMemo(() => getPapayaTexture(), []);
+  const tagTex = useMemo(
+    () =>
+      getCalligraphyTexture({
+        bgColor: '#b8171e',
+        textColor: '#ffe484',
+        text: 'Đủ\nXoài',
+        borderColor: '#ebb947',
+        width: 128,
+        height: 192,
+        fontSize: 36,
+      }),
+    []
+  );
+
+  const papayaGeo = useMemo(
+    () =>
+      getCachedGeo('papaya:sculpt', () => {
+        const pts = [
+          new THREE.Vector2(0.002, -0.125),
+          new THREE.Vector2(0.058, -0.112),
+          new THREE.Vector2(0.076, -0.05),
+          new THREE.Vector2(0.068, 0.03),
+          new THREE.Vector2(0.048, 0.095),
+          new THREE.Vector2(0.024, 0.128),
+          new THREE.Vector2(0.002, 0.136),
+        ];
+        return new THREE.LatheGeometry(pts, 18);
+      }),
+    []
+  );
+
   return (
-    <group>
-      {/* Red ribbon lacquered tray */}
-      <mesh position={[0, 0.04, 0]} castShadow receiveShadow>
-        <cylinderGeometry args={[0.35, 0.26, 0.08, 20]} />
-        <meshStandardMaterial color="#a81d22" roughness={0.32} />
+    <group scale={[0.98, 0.98, 0.98]}>
+      <mesh geometry={dishGeo} castShadow receiveShadow>
+        <meshStandardMaterial color="#a81820" roughness={0.26} metalness={0.08} />
       </mesh>
-      <mesh position={[0, 0.068, 0]}>
-        <torusGeometry args={[0.33, 0.022, 8, 24]} />
-        <meshStandardMaterial color="#e6b84c" metalness={0.45} roughness={0.35} />
+      <mesh position={[0, 0.098, 0]} rotation={[Math.PI / 2, 0, 0]}>
+        <torusGeometry args={[0.35, 0.014, 8, 28]} />
+        <meshStandardMaterial color="#e8bc4c" metalness={0.68} roughness={0.24} />
       </mesh>
-      {/* Green coconut (Dừa) */}
-      <mesh position={[-0.09, 0.21, -0.07]} castShadow>
-        <sphereGeometry args={[0.14, 14, 12]} />
-        <meshStandardMaterial color="#4a8032" roughness={0.6} />
+      <RibbonBowFront />
+
+      {/* Green coconut (Dừa) with brown-green calyx crown */}
+      <group position={[-0.105, 0.225, -0.065]}>
+        <mesh scale={[1.0, 1.1, 0.96]} castShadow>
+          <sphereGeometry args={[0.14, 18, 14]} />
+          <meshStandardMaterial color="#488232" roughness={0.44} />
+        </mesh>
+        <mesh position={[0, 0.145, 0]}>
+          <cylinderGeometry args={[0.045, 0.068, 0.035, 7]} />
+          <meshStandardMaterial color="#6a5436" roughness={0.85} />
+        </mesh>
+      </group>
+
+      {/* Sculpted custard apple (Mãng cầu) with bumpy green carpels */}
+      <group position={[0.125, 0.195, -0.05]}>
+        <mesh castShadow>
+          <icosahedronGeometry args={[0.098, 1]} />
+          <meshStandardMaterial color="#679e43" roughness={0.72} flatShading />
+        </mesh>
+        <mesh position={[0, 0.105, 0]}>
+          <cylinderGeometry args={[0.008, 0.012, 0.04, 6]} />
+          <meshStandardMaterial color="#593c22" roughness={0.85} />
+        </mesh>
+      </group>
+
+      {/* Golden-ripe teardrop papaya (Đu đủ) */}
+      <mesh
+        geometry={papayaGeo}
+        position={[0.03, 0.205, 0.13]}
+        rotation={[0.35, 0.25, 0.85]}
+        castShadow
+      >
+        <meshStandardMaterial map={papayaTex} roughness={0.28} />
       </mesh>
-      {/* Custard apple (Mãng cầu) */}
-      <mesh position={[0.12, 0.175, -0.05]} castShadow>
-        <dodecahedronGeometry args={[0.1, 1]} />
-        <meshStandardMaterial color="#679e43" roughness={0.78} />
-      </mesh>
-      {/* Golden papaya / mango (Đu đủ / Xoài) */}
-      <mesh position={[0.04, 0.19, 0.12]} rotation={[0.25, 0.2, 0.72]} castShadow>
-        <capsuleGeometry args={[0.068, 0.14, 6, 10]} />
-        <meshStandardMaterial color="#f5a623" roughness={0.38} />
-      </mesh>
-      <mesh position={[-0.17, 0.145, 0.1]} rotation={[0.1, 0, -0.5]} castShadow>
-        <capsuleGeometry args={[0.052, 0.1, 6, 8]} />
-        <meshStandardMaterial color="#f8c83c" roughness={0.36} />
-      </mesh>
-      {/* Cluster of green figs (Sung) */}
+
+      {/* Plump golden mango (Xoài) with sculpted green leaf */}
+      <group position={[-0.18, 0.165, 0.125]} rotation={[0.15, 0.2, -0.58]}>
+        <mesh scale={[1.0, 1.38, 0.88]} castShadow>
+          <sphereGeometry args={[0.068, 16, 14]} />
+          <meshStandardMaterial color="#f7bf2c" roughness={0.28} />
+        </mesh>
+        <mesh geometry={leafGeo} position={[0, 0.088, 0]} rotation={[0.4, 0, -0.8]} scale={[0.65, 0.65, 0.65]}>
+          <meshStandardMaterial color="#468f32" roughness={0.46} />
+        </mesh>
+      </group>
+
+      {/* Lush cluster of 7 green figs (Chùm sung) */}
       {[
-        [0.19, 0.12, 0.1],
-        [0.24, 0.11, 0.04],
-        [0.16, 0.16, 0.14],
+        [0.19, 0.14, 0.11],
+        [0.245, 0.135, 0.05],
+        [0.155, 0.175, 0.155],
+        [0.215, 0.185, 0.095],
+        [0.255, 0.17, 0.13],
+        [0.17, 0.135, 0.175],
+        [0.225, 0.215, 0.04],
       ].map(([x, y, z], idx) => (
         <mesh key={idx} position={[x, y, z]} castShadow>
-          <sphereGeometry args={[0.042, 10, 8]} />
-          <meshStandardMaterial color="#618a39" roughness={0.55} />
+          <sphereGeometry args={[0.038, 12, 10]} />
+          <meshStandardMaterial color={idx % 2 === 0 ? '#5c8c38' : '#71a344'} roughness={0.44} />
+        </mesh>
+      ))}
+
+      {/* Yellow apricot blossoms + lucky tag */}
+      {[
+        [-0.02, 0.345, -0.02],
+        [0.08, 0.31, 0.03],
+        [-0.17, 0.28, 0.04],
+      ].map(([x, y, z], idx) => (
+        <group key={`nmai-${idx}`} position={[x, y, z]} rotation={[0.3, idx * 0.6, 0.2]} scale={[0.25, 0.25, 0.25]}>
+          <mesh geometry={blossomGeo}>
+            <meshStandardMaterial color="#ffd538" emissive="#f0ae18" emissiveIntensity={0.22} roughness={0.38} />
+          </mesh>
+        </group>
+      ))}
+      <group position={[0.24, 0.33, 0.08]} rotation={[0, -0.3, -0.14]}>
+        <mesh position={[0, -0.05, 0]}>
+          <boxGeometry args={[0.072, 0.105, 0.012]} />
+          <meshStandardMaterial map={tagTex} roughness={0.42} />
+        </mesh>
+      </group>
+    </group>
+  );
+}
+
+// ============================================================================
+// 3 & 4. BÁNH CHƯNG XANH & ĐÒN BÁNH TÉT
+// ============================================================================
+function BanhChungModel() {
+  const plateGeo = useMemo(() => getCeramicPlateGeo(0.265), []);
+  const cakeGeo = useMemo(() => getRoundedSlabGeometry(0.295, 0.115, 0.295, 0.032, 0.016), []);
+  const leafTex = useMemo(() => getBanhChungLeafTexture(), []);
+  const stickerTex = useMemo(
+    () =>
+      getCalligraphyTexture({
+        bgColor: '#c81922',
+        textColor: '#ffea94',
+        text: 'Tết',
+        borderColor: '#f5c64c',
+        width: 128,
+        height: 128,
+        fontSize: 54,
+      }),
+    []
+  );
+
+  return (
+    <group scale={[1.06, 1.06, 1.06]}>
+      {/* Sculpted glossy red-gold ceramic plate */}
+      <mesh geometry={plateGeo} castShadow receiveShadow>
+        <meshStandardMaterial color="#a61920" roughness={0.26} metalness={0.08} />
+      </mesh>
+      <mesh position={[0, 0.05, 0]} rotation={[Math.PI / 2, 0, 0]}>
+        <torusGeometry args={[0.258, 0.007, 8, 28]} />
+        <meshStandardMaterial color="#e8bc4c" metalness={0.65} roughness={0.28} />
+      </mesh>
+
+      {/* Pillowy rounded green Lá Dong cake */}
+      <mesh geometry={cakeGeo} position={[0, 0.084, 0]} castShadow receiveShadow>
+        <meshStandardMaterial map={leafTex} roughness={0.48} />
+      </mesh>
+
+      {/* Red diamond "Tết" calligraphic sticker on top */}
+      <mesh position={[0, 0.144, 0]} rotation={[-Math.PI / 2, 0, Math.PI / 4]}>
+        <planeGeometry args={[0.095, 0.095]} />
+        <meshStandardMaterial map={stickerTex} roughness={0.42} />
+      </mesh>
+
+      {/* Natural split bamboo ties (lạt giang) wrapping all sides */}
+      {[-0.068, 0.068].map((off, idx) => (
+        <group key={`tie-${idx}`}>
+          <mesh position={[off, 0.085, 0]}>
+            <boxGeometry args={[0.018, 0.122, 0.302]} />
+            <meshStandardMaterial color="#f0e1be" roughness={0.68} />
+          </mesh>
+          <mesh position={[0, 0.085, off]}>
+            <boxGeometry args={[0.302, 0.122, 0.018]} />
+            <meshStandardMaterial color="#f0e1be" roughness={0.68} />
+          </mesh>
+        </group>
+      ))}
+      {/* Sculpted twisted bamboo knots on top intersections */}
+      {[
+        [-0.068, -0.068],
+        [0.068, 0.068],
+      ].map(([kx, kz], i) => (
+        <mesh key={`knot-${i}`} position={[kx, 0.149, kz]} rotation={[0.2, 0.7, 0.1]}>
+          <torusGeometry args={[0.015, 0.006, 6, 12]} />
+          <meshStandardMaterial color="#e6d3a5" roughness={0.72} />
         </mesh>
       ))}
     </group>
   );
 }
 
-function ChibiFigure({
-  xOffset,
-  robeColor,
-  trimColor,
-  hairColor,
-  skinColor = '#f5cfb2',
-  scale = 1,
-  withBeard = false,
-  withGlasses = false,
-  hatStyle = 'none',
-  holdingProp = 'none',
-}: {
-  xOffset: number;
-  robeColor: string;
-  trimColor: string;
-  hairColor: string;
-  skinColor?: string;
-  scale?: number;
-  withBeard?: boolean;
-  withGlasses?: boolean;
-  hatStyle?: 'none' | 'khan-dong' | 'bun';
-  holdingProp?: 'none' | 'teacup' | 'lixi' | 'double-lixi';
-}) {
-  const faceTex = useMemo(
-    () => createCuteFaceTexture(skinColor, withBeard, withGlasses),
-    [skinColor, withBeard, withGlasses]
-  );
-  useEffect(() => () => faceTex.dispose(), [faceTex]);
-
-  return (
-    <group position={[xOffset, 0, 0]} scale={[scale, scale, scale]}>
-      {/* Seated legs resting neatly on chair seat (y = 0.41) & shins down to floor */}
-      <mesh position={[-0.07, 0.2, 0.2]} castShadow>
-        <capsuleGeometry args={[0.048, 0.24, 6, 8]} />
-        <meshStandardMaterial color="#f2ede4" roughness={0.78} />
-      </mesh>
-      <mesh position={[0.07, 0.2, 0.2]} castShadow>
-        <capsuleGeometry args={[0.048, 0.24, 6, 8]} />
-        <meshStandardMaterial color="#f2ede4" roughness={0.78} />
-      </mesh>
-      {/* Cute shoes */}
-      <mesh position={[-0.07, 0.045, 0.24]} scale={[1, 0.6, 1.35]}>
-        <sphereGeometry args={[0.052, 8, 8]} />
-        <meshStandardMaterial color="#3c261c" roughness={0.6} />
-      </mesh>
-      <mesh position={[0.07, 0.045, 0.24]} scale={[1, 0.6, 1.35]}>
-        <sphereGeometry args={[0.052, 8, 8]} />
-        <meshStandardMaterial color="#3c261c" roughness={0.6} />
-      </mesh>
-
-      {/* Seated torso in traditional Áo Dài */}
-      <mesh position={[0, 0.62, 0.0]} castShadow>
-        <cylinderGeometry args={[0.135, 0.175, 0.44, 14]} />
-        <meshStandardMaterial color={robeColor} roughness={0.65} />
-      </mesh>
-      {/* Gold collar / front festive lapel */}
-      <mesh position={[0, 0.81, 0.02]}>
-        <torusGeometry args={[0.095, 0.02, 8, 16]} />
-        <meshStandardMaterial color={trimColor} roughness={0.42} metalness={0.3} />
-      </mesh>
-      <mesh position={[0, 0.62, 0.145]}>
-        <boxGeometry args={[0.042, 0.32, 0.02]} />
-        <meshStandardMaterial color={trimColor} roughness={0.45} metalness={0.3} />
-      </mesh>
-
-      {/* Arms */}
-      <mesh position={[-0.175, 0.68, 0.08]} rotation={[-0.75, 0, 0.28]} castShadow>
-        <capsuleGeometry args={[0.046, 0.18, 6, 8]} />
-        <meshStandardMaterial color={robeColor} roughness={0.65} />
-      </mesh>
-      <mesh
-        position={[0.175, holdingProp === 'double-lixi' ? 0.78 : 0.68, 0.08]}
-        rotation={[holdingProp === 'double-lixi' ? -1.15 : -0.75, 0, -0.28]}
-        castShadow
-      >
-        <capsuleGeometry args={[0.046, 0.18, 6, 8]} />
-        <meshStandardMaterial color={robeColor} roughness={0.65} />
-      </mesh>
-
-      {/* Tiny hands */}
-      <mesh position={[-0.14, holdingProp === 'double-lixi' ? 0.86 : 0.62, 0.21]}>
-        <sphereGeometry args={[0.042, 8, 8]} />
-        <meshStandardMaterial color={skinColor} roughness={0.65} />
-      </mesh>
-      <mesh position={[0.14, holdingProp === 'double-lixi' ? 0.86 : 0.62, 0.21]}>
-        <sphereGeometry args={[0.042, 8, 8]} />
-        <meshStandardMaterial color={skinColor} roughness={0.65} />
-      </mesh>
-
-      {/* Held festive props */}
-      {holdingProp === 'teacup' && (
-        <mesh position={[0.12, 0.66, 0.24]}>
-          <cylinderGeometry args={[0.036, 0.028, 0.05, 10]} />
-          <meshStandardMaterial color="#f5f1e6" roughness={0.3} />
-        </mesh>
-      )}
-      {holdingProp === 'lixi' && (
-        <mesh position={[0.12, 0.66, 0.25]} rotation={[-0.2, 0.1, -0.2]}>
-          <boxGeometry args={[0.075, 0.11, 0.015]} />
-          <meshStandardMaterial color="#d62828" roughness={0.45} />
-        </mesh>
-      )}
-      {holdingProp === 'double-lixi' && (
-        <>
-          <mesh position={[-0.14, 0.94, 0.25]} rotation={[0, 0, 0.22]}>
-            <boxGeometry args={[0.072, 0.11, 0.014]} />
-            <meshStandardMaterial color="#d62828" roughness={0.42} />
-          </mesh>
-          <mesh position={[0.14, 0.94, 0.25]} rotation={[0, 0, -0.22]}>
-            <boxGeometry args={[0.072, 0.11, 0.014]} />
-            <meshStandardMaterial color="#d62828" roughness={0.42} />
-          </mesh>
-        </>
-      )}
-
-      {/* Cute chibi head with smiling CanvasTexture face */}
-      <group position={[0, 0.98, 0.02]}>
-        <mesh rotation={[0, -Math.PI / 2, 0]} castShadow>
-          <sphereGeometry args={[0.17, 18, 16]} />
-          <meshStandardMaterial map={faceTex} roughness={0.62} />
-        </mesh>
-        {/* Hair cap on back/top */}
-        <mesh position={[0, 0.035, -0.035]} scale={[1.04, 0.96, 1.0]}>
-          <sphereGeometry args={[0.168, 14, 12, 0, Math.PI * 2, 0, Math.PI * 0.56]} />
-          <meshStandardMaterial color={hairColor} roughness={0.78} />
-        </mesh>
-        {hatStyle === 'khan-dong' && (
-          <mesh position={[0, 0.105, 0]} rotation={[Math.PI / 2 - 0.18, 0, 0]}>
-            <torusGeometry args={[0.15, 0.042, 8, 18]} />
-            <meshStandardMaterial color="#1d2d50" roughness={0.65} />
-          </mesh>
-        )}
-        {hatStyle === 'bun' && (
-          <mesh position={[0, 0.04, -0.17]}>
-            <sphereGeometry args={[0.072, 10, 8]} />
-            <meshStandardMaterial color={hairColor} roughness={0.8} />
-          </mesh>
-        )}
-      </group>
-    </group>
-  );
-}
-
-function BanhChungModel() {
-  return (
-    <group>
-      {/* Red ceramic serving plate */}
-      <mesh position={[0, 0.022, 0]} receiveShadow castShadow>
-        <cylinderGeometry args={[0.25, 0.2, 0.044, 18]} />
-        <meshStandardMaterial color="#a81d22" roughness={0.32} />
-      </mesh>
-      {/* Square green lá dong cake */}
-      <mesh position={[0, 0.095, 0]} castShadow receiveShadow>
-        <boxGeometry args={[0.29, 0.11, 0.29]} />
-        <meshStandardMaterial color="#2d6a4f" roughness={0.62} />
-      </mesh>
-      {/* White bamboo cross ties (lạt giang) */}
-      <mesh position={[-0.06, 0.096, 0]}>
-        <boxGeometry args={[0.02, 0.118, 0.298]} />
-        <meshStandardMaterial color="#f0e4c8" roughness={0.7} />
-      </mesh>
-      <mesh position={[0.06, 0.096, 0]}>
-        <boxGeometry args={[0.02, 0.118, 0.298]} />
-        <meshStandardMaterial color="#f0e4c8" roughness={0.7} />
-      </mesh>
-      <mesh position={[0, 0.096, -0.06]}>
-        <boxGeometry args={[0.298, 0.118, 0.02]} />
-        <meshStandardMaterial color="#f0e4c8" roughness={0.7} />
-      </mesh>
-      <mesh position={[0, 0.096, 0.06]}>
-        <boxGeometry args={[0.298, 0.118, 0.02]} />
-        <meshStandardMaterial color="#f0e4c8" roughness={0.7} />
-      </mesh>
-    </group>
-  );
-}
-
 function BanhTetModel() {
+  const plateGeo = useMemo(() => getCeramicPlateGeo(0.27), []);
+  const rollGeo = useMemo(() => getBanhTetRollGeo(), []);
+  const leafTex = useMemo(() => getBanhChungLeafTexture(), []);
+  const sliceTex = useMemo(() => getBanhTetSliceTexture(), []);
+
   return (
-    <group>
-      {/* Plate */}
-      <mesh position={[0, 0.02, 0]} receiveShadow castShadow>
-        <cylinderGeometry args={[0.26, 0.21, 0.04, 18]} />
-        <meshStandardMaterial color="#b32127" roughness={0.32} />
+    <group scale={[1.08, 1.08, 1.08]}>
+      <mesh geometry={plateGeo} castShadow receiveShadow>
+        <meshStandardMaterial color="#ae1c22" roughness={0.26} metalness={0.08} />
       </mesh>
-      {/* Cylindrical banana-leaf roll */}
-      <group position={[-0.02, 0.11, 0]} rotation={[0, 0.22, Math.PI / 2]}>
-        <mesh castShadow>
-          <cylinderGeometry args={[0.082, 0.082, 0.34, 16]} />
-          <meshStandardMaterial color="#3c7d48" roughness={0.62} />
+      <mesh position={[0, 0.05, 0]} rotation={[Math.PI / 2, 0, 0]}>
+        <torusGeometry args={[0.262, 0.007, 8, 28]} />
+        <meshStandardMaterial color="#e8bc4c" metalness={0.65} roughness={0.28} />
+      </mesh>
+
+      {/* Sculpted pinched banana-leaf Bánh Tét log */}
+      <group position={[-0.02, 0.106, -0.025]} rotation={[0, 0.24, Math.PI / 2]}>
+        <mesh geometry={rollGeo} castShadow receiveShadow>
+          <meshStandardMaterial map={leafTex} roughness={0.5} />
         </mesh>
-        {/* Bamboo ties */}
-        {[-0.1, 0, 0.1].map((y, idx) => (
-          <mesh key={idx} position={[0, y, 0]}>
-            <torusGeometry args={[0.084, 0.008, 6, 16]} />
-            <meshStandardMaterial color="#efe3c4" roughness={0.7} />
+        {/* 4 snug bamboo tie rings nested into waist grooves */}
+        {[-0.106, -0.036, 0.036, 0.106].map((y, idx) => (
+          <mesh key={idx} position={[0, y, 0]} rotation={[Math.PI / 2, 0, 0]}>
+            <torusGeometry args={[0.081, 0.0075, 8, 20]} />
+            <meshStandardMaterial color="#efe0bc" roughness={0.68} />
+          </mesh>
+        ))}
+        {/* Folded green end caps */}
+        {[-0.184, 0.184].map((ey, i) => (
+          <mesh key={`cap-${i}`} position={[0, ey, 0]}>
+            <cylinderGeometry args={[0.03, 0.042, 0.018, 8]} />
+            <meshStandardMaterial color="#235739" roughness={0.65} />
           </mesh>
         ))}
       </group>
-      {/* Sliced piece revealing sticky rice & yellow mung bean */}
-      <group position={[0.14, 0.06, 0.09]} rotation={[Math.PI / 2 - 0.15, 0, -0.3]}>
-        <mesh castShadow>
-          <cylinderGeometry args={[0.068, 0.068, 0.04, 14]} />
-          <meshStandardMaterial color="#e8efe1" roughness={0.7} />
-        </mesh>
-        <mesh position={[0, 0.021, 0]}>
-          <cylinderGeometry args={[0.036, 0.036, 0.006, 12]} />
-          <meshStandardMaterial color="#e8c341" roughness={0.6} />
-        </mesh>
-        <mesh position={[0, 0.024, 0]}>
-          <cylinderGeometry args={[0.016, 0.016, 0.006, 8]} />
-          <meshStandardMaterial color="#8d3f35" roughness={0.6} />
-        </mesh>
-      </group>
+
+      {/* Two appetizing freshly cut Bánh Tét slices showing rice, mung bean & pork */}
+      {[
+        { pos: [0.115, 0.068, 0.095] as [number, number, number], rot: [Math.PI / 2 - 0.25, 0.12, -0.32] as [number, number, number] },
+        { pos: [0.02, 0.056, 0.128] as [number, number, number], rot: [Math.PI / 2 - 0.45, -0.15, 0.2] as [number, number, number] },
+      ].map((s, idx) => (
+        <group key={`slice-${idx}`} position={s.pos} rotation={s.rot}>
+          <mesh castShadow>
+            <cylinderGeometry args={[0.068, 0.068, 0.034, 18]} />
+            <meshStandardMaterial color="#2e6b43" roughness={0.58} />
+          </mesh>
+          <mesh position={[0, 0.018, 0]} rotation={[-Math.PI / 2, 0, 0]}>
+            <circleGeometry args={[0.066, 18]} />
+            <meshStandardMaterial map={sliceTex} roughness={0.48} />
+          </mesh>
+          <mesh position={[0, -0.018, 0]} rotation={[Math.PI / 2, 0, 0]}>
+            <circleGeometry args={[0.066, 18]} />
+            <meshStandardMaterial map={sliceTex} roughness={0.48} />
+          </mesh>
+        </group>
+      ))}
     </group>
   );
 }
-
+// ============================================================================
+// 5, 6, 7. BỘ ẤM TRÀ XUÂN, DƯA HẤU KHẮC PHÚC, KHAY MỨT TẾT
+// ============================================================================
 function BoAmTraModel() {
+  const woodTex = useMemo(() => getWoodGrainTexture('#5c341f', '#381d10', '#7a492d'), []);
+  const porcelainTex = useMemo(() => getPorcelainBlueWhiteTexture('teapot'), []);
+
+  const teapotBodyGeo = useMemo(
+    () =>
+      getCachedGeo('teapot:body', () => {
+        const pts = [
+          new THREE.Vector2(0.002, 0.0),
+          new THREE.Vector2(0.068, 0.0),
+          new THREE.Vector2(0.095, 0.032),
+          new THREE.Vector2(0.112, 0.088),
+          new THREE.Vector2(0.104, 0.145),
+          new THREE.Vector2(0.072, 0.178),
+          new THREE.Vector2(0.056, 0.192),
+          new THREE.Vector2(0.064, 0.198),
+          new THREE.Vector2(0.002, 0.192),
+        ];
+        return new THREE.LatheGeometry(pts, 24);
+      }),
+    []
+  );
+
+  const spoutGeo = useMemo(
+    () =>
+      getCachedGeo('teapot:spout', () => {
+        const curve = new THREE.CatmullRomCurve3([
+          new THREE.Vector3(0.082, 0.085, 0),
+          new THREE.Vector3(0.138, 0.11, 0),
+          new THREE.Vector3(0.162, 0.165, 0),
+          new THREE.Vector3(0.184, 0.185, 0),
+        ]);
+        return createTaperedBranchGeometry(curve, 14, 0.024, 0.012, 10);
+      }),
+    []
+  );
+
+  const handleGeo = useMemo(
+    () =>
+      getCachedGeo('teapot:handle', () => {
+        const curve = new THREE.CatmullRomCurve3([
+          new THREE.Vector3(-0.078, 0.162, 0),
+          new THREE.Vector3(-0.148, 0.168, 0),
+          new THREE.Vector3(-0.155, 0.092, 0),
+          new THREE.Vector3(-0.088, 0.058, 0),
+        ]);
+        return new THREE.TubeGeometry(curve, 16, 0.0125, 8, false);
+      }),
+    []
+  );
+
+  const teacupGeo = useMemo(
+    () =>
+      getCachedGeo('teacup:flared', () => {
+        const pts = [
+          new THREE.Vector2(0.002, 0.0),
+          new THREE.Vector2(0.022, 0.0),
+          new THREE.Vector2(0.032, 0.022),
+          new THREE.Vector2(0.039, 0.048),
+          new THREE.Vector2(0.036, 0.05),
+          new THREE.Vector2(0.028, 0.012),
+          new THREE.Vector2(0.002, 0.01),
+        ];
+        return new THREE.LatheGeometry(pts, 16);
+      }),
+    []
+  );
+
   return (
-    <group>
-      {/* Wooden tea tray */}
-      <mesh position={[0, 0.022, 0]} castShadow receiveShadow>
-        <boxGeometry args={[0.42, 0.044, 0.3]} />
-        <meshStandardMaterial color="#5c3621" roughness={0.5} />
+    <group scale={[1.08, 1.08, 1.08]}>
+      {/* Carved rosewood tea tray (khay trà) with raised mitered rim */}
+      <mesh position={[0, 0.018, 0]} castShadow receiveShadow>
+        <boxGeometry args={[0.45, 0.036, 0.33]} />
+        <meshStandardMaterial map={woodTex} roughness={0.44} />
       </mesh>
-      {/* Blue-white ceramic teapot */}
-      <group position={[-0.08, 0.125, -0.02]}>
-        <mesh castShadow>
-          <sphereGeometry args={[0.095, 14, 12]} />
-          <meshStandardMaterial color="#f5f1e8" roughness={0.28} />
+      {/* Raised mitered frame rails */}
+      {[
+        { pos: [0, 0.042, 0.158] as [number, number, number], size: [0.46, 0.024, 0.022] as [number, number, number] },
+        { pos: [0, 0.042, -0.158] as [number, number, number], size: [0.46, 0.024, 0.022] as [number, number, number] },
+        { pos: [-0.219, 0.042, 0] as [number, number, number], size: [0.022, 0.024, 0.33] as [number, number, number] },
+        { pos: [0.219, 0.042, 0] as [number, number, number], size: [0.022, 0.024, 0.33] as [number, number, number] },
+      ].map((r, i) => (
+        <mesh key={`rail-${i}`} position={r.pos} castShadow>
+          <boxGeometry args={r.size} />
+          <meshStandardMaterial color="#3c2112" roughness={0.4} />
         </mesh>
-        {/* Blue glaze band */}
-        <mesh rotation={[Math.PI / 2, 0, 0]}>
-          <torusGeometry args={[0.091, 0.012, 6, 18]} />
-          <meshStandardMaterial color="#214d8d" roughness={0.3} />
+      ))}
+      {/* Brass corner inlay brackets */}
+      {[
+        [-0.222, 0.044, -0.16],
+        [0.222, 0.044, -0.16],
+        [-0.222, 0.044, 0.16],
+        [0.222, 0.044, 0.16],
+      ].map(([x, y, z], i) => (
+        <mesh key={`br-${i}`} position={[x, y, z]}>
+          <boxGeometry args={[0.026, 0.028, 0.026]} />
+          <meshStandardMaterial color="#e0b248" metalness={0.72} roughness={0.26} />
         </mesh>
-        {/* Lid + knob */}
-        <mesh position={[0, 0.085, 0]}>
-          <sphereGeometry args={[0.045, 10, 8]} />
-          <meshStandardMaterial color="#214d8d" roughness={0.28} />
+      ))}
+
+      {/* Sculpted Bát Tràng blue-and-white porcelain teapot */}
+      <group position={[-0.085, 0.036, -0.015]} rotation={[0, -0.35, 0]}>
+        <mesh geometry={teapotBodyGeo} castShadow>
+          <meshStandardMaterial map={porcelainTex} roughness={0.14} metalness={0.05} />
         </mesh>
-        {/* Spout */}
-        <mesh position={[0.1, 0.02, 0]} rotation={[0, 0, -0.95]}>
-          <cylinderGeometry args={[0.016, 0.024, 0.09, 8]} />
-          <meshStandardMaterial color="#f5f1e8" roughness={0.3} />
+        <mesh geometry={spoutGeo} castShadow>
+          <meshStandardMaterial color="#f7f4ec" roughness={0.16} metalness={0.04} />
         </mesh>
-        {/* Handle */}
-        <mesh position={[-0.1, 0.01, 0]} rotation={[0, 0, Math.PI / 2]}>
-          <torusGeometry args={[0.048, 0.012, 6, 12, Math.PI]} />
-          <meshStandardMaterial color="#f5f1e8" roughness={0.3} />
+        <mesh geometry={handleGeo} castShadow>
+          <meshStandardMaterial color="#f7f4ec" roughness={0.16} metalness={0.04} />
+        </mesh>
+        {/* Fitted domed lid with cobalt lotus-bud knob */}
+        <mesh position={[0, 0.2, 0]} scale={[1, 0.55, 1]}>
+          <sphereGeometry args={[0.058, 16, 12]} />
+          <meshStandardMaterial color="#f7f4ec" roughness={0.16} />
+        </mesh>
+        <mesh position={[0, 0.236, 0]}>
+          <sphereGeometry args={[0.018, 12, 10]} />
+          <meshStandardMaterial color="#1f4c8f" roughness={0.2} />
         </mesh>
       </group>
-      {/* 3 tiny ceramic teacups */}
+
+      {/* 4 delicate porcelain teacups on matching saucers with amber lotus tea */}
       {[
-        [0.11, 0.068, -0.07],
-        [0.14, 0.068, 0.045],
-        [0.05, 0.068, 0.075],
+        [0.105, 0.038, -0.078],
+        [0.148, 0.038, 0.018],
+        [0.052, 0.038, 0.082],
+        [0.145, 0.038, 0.102],
       ].map(([x, y, z], idx) => (
         <group key={idx} position={[x, y, z]}>
-          <mesh castShadow>
-            <cylinderGeometry args={[0.036, 0.026, 0.048, 10]} />
-            <meshStandardMaterial color="#f5f1e8" roughness={0.28} />
+          {/* Tiny porcelain saucer */}
+          <mesh position={[0, 0.004, 0]} receiveShadow>
+            <cylinderGeometry args={[0.046, 0.034, 0.008, 16]} />
+            <meshStandardMaterial color="#f7f4ec" roughness={0.18} />
           </mesh>
-          <mesh position={[0, 0.02, 0]}>
-            <cylinderGeometry args={[0.03, 0.03, 0.006, 10]} />
-            <meshStandardMaterial color="#c9933b" roughness={0.25} />
+          <mesh geometry={teacupGeo} position={[0, 0.007, 0]} castShadow>
+            <meshStandardMaterial color="#faf7f0" roughness={0.16} metalness={0.04} />
+          </mesh>
+          {/* Cobalt rim accent */}
+          <mesh position={[0, 0.054, 0]} rotation={[Math.PI / 2, 0, 0]}>
+            <torusGeometry args={[0.038, 0.0032, 6, 16]} />
+            <meshStandardMaterial color="#1f4c8f" roughness={0.2} />
+          </mesh>
+          {/* Warm glossy amber lotus tea */}
+          <mesh position={[0, 0.042, 0]}>
+            <cylinderGeometry args={[0.033, 0.033, 0.005, 14]} />
+            <meshStandardMaterial color="#d49532" roughness={0.12} metalness={0.08} />
           </mesh>
         </group>
       ))}
@@ -814,239 +871,615 @@ function BoAmTraModel() {
 }
 
 function DuaHauDoModel() {
-  const tex = useMemo(() => createWatermelonTexture(), []);
-  useEffect(() => () => tex.dispose(), [tex]);
+  const tex = useMemo(() => getWatermelonTexture(), []);
+  const standGeo = useMemo(() => getPedestalDishGeo(0.185), []);
+  const leafGeo = useMemo(() => getLeafGeometry(), []);
+
+  const melonGeo = useMemo(
+    () =>
+      getCachedGeo('watermelon:oval', () => {
+        const pts = [
+          new THREE.Vector2(0.002, -0.175),
+          new THREE.Vector2(0.095, -0.165),
+          new THREE.Vector2(0.155, -0.108),
+          new THREE.Vector2(0.174, -0.015),
+          new THREE.Vector2(0.168, 0.075),
+          new THREE.Vector2(0.122, 0.148),
+          new THREE.Vector2(0.055, 0.178),
+          new THREE.Vector2(0.002, 0.184),
+        ];
+        return new THREE.LatheGeometry(pts, 28);
+      }),
+    []
+  );
+
+  const tendrilGeo = useMemo(
+    () =>
+      getCachedGeo('watermelon:tendril', () => {
+        const curve = new THREE.CatmullRomCurve3([
+          new THREE.Vector3(0, 0, 0),
+          new THREE.Vector3(0.015, 0.038, 0.012),
+          new THREE.Vector3(0.048, 0.052, -0.012),
+          new THREE.Vector3(0.032, 0.072, -0.032),
+          new THREE.Vector3(0.068, 0.078, -0.006),
+        ]);
+        return createTaperedBranchGeometry(curve, 16, 0.011, 0.004, 6);
+      }),
+    []
+  );
 
   return (
-    <group>
-      {/* Carved red stand */}
-      <mesh position={[0, 0.03, 0]} castShadow receiveShadow>
-        <cylinderGeometry args={[0.16, 0.19, 0.06, 14]} />
-        <meshStandardMaterial color="#a81d22" roughness={0.34} />
+    <group scale={[1.05, 1.05, 1.05]}>
+      {/* Ornate red-gold pedestal stand */}
+      <mesh geometry={standGeo} scale={[1, 0.65, 1]} castShadow receiveShadow>
+        <meshStandardMaterial color="#a61820" roughness={0.28} metalness={0.08} />
       </mesh>
-      {/* Striped green watermelon with red diamond "Phúc" sticker */}
-      <mesh position={[0, 0.21, 0]} rotation={[0, -Math.PI / 2, 0]} scale={[1, 1.06, 1]} castShadow>
-        <sphereGeometry args={[0.17, 20, 16]} />
-        <meshStandardMaterial map={tex} roughness={0.34} />
+      <mesh position={[0, 0.064, 0]} rotation={[Math.PI / 2, 0, 0]}>
+        <torusGeometry args={[0.178, 0.008, 8, 24]} />
+        <meshStandardMaterial color="#e8bc4c" metalness={0.68} roughness={0.26} />
       </mesh>
-      {/* Curly stem */}
-      <mesh position={[0, 0.39, 0]} rotation={[0.15, 0, -0.25]}>
-        <cylinderGeometry args={[0.012, 0.016, 0.06, 6]} />
-        <meshStandardMaterial color="#3c612b" roughness={0.75} />
+
+      {/* Glossy sculpted emerald watermelon with crisp diamond "Phúc" plaque */}
+      <mesh
+        geometry={melonGeo}
+        position={[0, 0.228, 0]}
+        rotation={[0, Math.PI, 0]}
+        castShadow
+        receiveShadow
+      >
+        <meshStandardMaterial map={tex} roughness={0.24} metalness={0.04} />
       </mesh>
+
+      {/* Curly green vine tendril + sculpted leaf */}
+      <group position={[0, 0.405, 0]}>
+        <mesh geometry={tendrilGeo} castShadow>
+          <meshStandardMaterial color="#446e2e" roughness={0.65} />
+        </mesh>
+        <mesh
+          geometry={leafGeo}
+          position={[-0.01, 0.012, 0.008]}
+          rotation={[0.48, -0.4, 1.15]}
+          scale={[0.8, 0.8, 0.8]}
+          castShadow
+        >
+          <meshStandardMaterial color="#478c34" roughness={0.46} />
+        </mesh>
+      </group>
     </group>
   );
 }
 
 function HopMutTetModel() {
-  const candies: [number, number, string][] = [
-    [0, 0, '#d62828'],
-    [0.095, 0, '#f4a261'],
-    [-0.095, 0, '#e9c46a'],
-    [0.048, 0.082, '#e76f51'],
-    [-0.048, 0.082, '#6a994e'],
-    [0.048, -0.082, '#f77f00'],
-    [-0.048, -0.082, '#fff0c2'],
+  return (
+    <group scale={[1.1, 1.1, 1.1]}>
+      {/* Stepped dark-gold pedestal base */}
+      <mesh position={[0, 0.014, 0]} castShadow receiveShadow>
+        <cylinderGeometry args={[0.215, 0.23, 0.028, 6]} />
+        <meshStandardMaterial color="#6e1016" roughness={0.32} />
+      </mesh>
+      {/* Glossy hexagonal crimson lacquered box */}
+      <mesh position={[0, 0.066, 0]} castShadow receiveShadow>
+        <cylinderGeometry args={[0.228, 0.212, 0.086, 6]} />
+        <meshStandardMaterial color="#b31820" roughness={0.2} metalness={0.1} />
+      </mesh>
+      {/* Gleaming gold upper trim rim */}
+      <mesh position={[0, 0.112, 0]}>
+        <cylinderGeometry args={[0.234, 0.234, 0.016, 6]} />
+        <meshStandardMaterial color="#e8bc4c" metalness={0.72} roughness={0.22} />
+      </mesh>
+      {/* Recessed warm cream interior floor */}
+      <mesh position={[0, 0.114, 0]}>
+        <cylinderGeometry args={[0.205, 0.205, 0.01, 6]} />
+        <meshStandardMaterial color="#f6e7c8" roughness={0.55} />
+      </mesh>
+
+      {/* Crisp radial gold-lacquered compartment dividers (6 petals + center ring) */}
+      <mesh position={[0, 0.125, 0]} rotation={[Math.PI / 2, 0, 0]}>
+        <torusGeometry args={[0.066, 0.007, 6, 18]} />
+        <meshStandardMaterial color="#c99334" metalness={0.62} roughness={0.28} />
+      </mesh>
+      {[0, 1, 2, 3, 4, 5].map((i) => {
+        const ang = (i * Math.PI) / 3 + Math.PI / 6;
+        return (
+          <mesh
+            key={`div-${i}`}
+            position={[Math.cos(ang) * 0.134, 0.124, Math.sin(ang) * 0.134]}
+            rotation={[0, -ang, 0]}
+          >
+            <boxGeometry args={[0.135, 0.022, 0.01]} />
+            <meshStandardMaterial color="#c99334" metalness={0.62} roughness={0.28} />
+          </mesh>
+        );
+      })}
+
+      {/* Center well: Cluster of glossy red watermelon seeds (hạt dưa) & golden lotus seeds */}
+      {[
+        [0, 0.132, 0, '#d42026'],
+        [0.024, 0.128, 0.018, '#e8292f'],
+        [-0.022, 0.128, 0.02, '#c81c22'],
+        [0.018, 0.129, -0.024, '#f2c144'],
+        [-0.02, 0.128, -0.018, '#d92228'],
+      ].map(([x, y, z, col], i) => (
+        <mesh key={`c-${i}`} position={[x as number, y as number, z as number]} scale={[1.25, 0.55, 0.85]}>
+          <sphereGeometry args={[0.022, 8, 6]} />
+          <meshStandardMaterial color={col as string} roughness={0.28} />
+        </mesh>
+      ))}
+
+      {/* 6 outer wells with rich distinct Vietnamese mứt Tết clusters */}
+      {[
+        { ang: 0, colors: ['#fff4dc', '#f9c2ce', '#fff0cf'] }, // Mứt dừa (coconut ribbons)
+        { ang: Math.PI / 3, colors: ['#f2a52c', '#e68c1e', '#f7be4a'] }, // Mứt gừng (ginger)
+        { ang: (2 * Math.PI) / 3, colors: ['#f77816', '#e6630c', '#ff942e'] }, // Mứt quất (kumquat)
+        { ang: Math.PI, colors: ['#eef5e4', '#d7e8c5', '#f7faef'] }, // Mứt bí (winter melon)
+        { ang: (4 * Math.PI) / 3, colors: ['#d93238', '#eb4b46', '#c2232b'] }, // Mứt dâu / cà rốt
+        { ang: (5 * Math.PI) / 3, colors: ['#e3b25d', '#cc9541', '#f0c778'] }, // Hạt điều (cashews)
+      ].map((well, wIdx) => {
+        const cx = Math.cos(well.ang) * 0.132;
+        const cz = Math.sin(well.ang) * 0.132;
+        return (
+          <group key={`well-${wIdx}`} position={[cx, 0.128, cz]}>
+            {[
+              [-0.02, 0.005, -0.016, 0.024, well.colors[0]],
+              [0.022, 0.004, -0.012, 0.023, well.colors[1]],
+              [0.0, 0.01, 0.018, 0.025, well.colors[2]],
+              [0.004, 0.016, -0.002, 0.021, well.colors[0]],
+            ].map(([ox, oy, oz, r, col], pIdx) => (
+              <mesh
+                key={pIdx}
+                position={[ox as number, oy as number, oz as number]}
+                rotation={[pIdx * 0.6, wIdx + pIdx, pIdx * 0.4]}
+                scale={[1.18, 0.72, 0.92]}
+                castShadow
+              >
+                <sphereGeometry args={[r as number, 10, 8]} />
+                <meshStandardMaterial color={col as string} roughness={0.38} />
+              </mesh>
+            ))}
+          </group>
+        );
+      })}
+    </group>
+  );
+}
+
+// ============================================================================
+// 8, 9, 10. BÌNH GỐM HOA LỘC, THỎI VÀNG TÀI LỘC, MÈO THẦN TÀI
+// ============================================================================
+function BinhHoaLocModel() {
+  const porcelainTex = useMemo(() => getPorcelainBlueWhiteTexture('vase'), []);
+  const blossomGeo = useMemo(() => getCuppedBlossomGeometry(), []);
+  const leafGeo = useMemo(() => getLeafGeometry(), []);
+
+  const vaseGeo = useMemo(
+    () =>
+      getCachedGeo('vase:battrang', () => {
+        const pts = [
+          new THREE.Vector2(0.002, 0.0),
+          new THREE.Vector2(0.092, 0.0),
+          new THREE.Vector2(0.088, 0.025),
+          new THREE.Vector2(0.142, 0.115),
+          new THREE.Vector2(0.162, 0.215),
+          new THREE.Vector2(0.132, 0.305),
+          new THREE.Vector2(0.068, 0.365),
+          new THREE.Vector2(0.062, 0.435),
+          new THREE.Vector2(0.095, 0.482),
+          new THREE.Vector2(0.084, 0.488),
+          new THREE.Vector2(0.05, 0.435),
+          new THREE.Vector2(0.002, 0.41),
+        ];
+        return new THREE.LatheGeometry(pts, 28);
+      }),
+    []
+  );
+
+  const vaseBranches = useMemo(() => {
+    const specs: THREE.Vector3[][] = [
+      [new THREE.Vector3(0, 0.44, 0), new THREE.Vector3(-0.08, 0.62, 0.04), new THREE.Vector3(-0.18, 0.79, 0.08)],
+      [new THREE.Vector3(0, 0.44, 0), new THREE.Vector3(0.09, 0.64, 0.02), new THREE.Vector3(0.2, 0.82, 0.05)],
+      [new THREE.Vector3(0, 0.44, 0), new THREE.Vector3(-0.03, 0.68, -0.06), new THREE.Vector3(-0.07, 0.89, -0.09)],
+      [new THREE.Vector3(0, 0.44, 0), new THREE.Vector3(0.05, 0.58, 0.11), new THREE.Vector3(0.14, 0.72, 0.16)],
+      [new THREE.Vector3(0, 0.44, 0), new THREE.Vector3(-0.12, 0.56, -0.03), new THREE.Vector3(-0.22, 0.67, -0.04)],
+    ];
+    return specs.map((pts, idx) =>
+      getCachedGeo(`vase:twig:${idx}`, () =>
+        createTaperedBranchGeometry(new THREE.CatmullRomCurve3(pts), 12, 0.015, 0.004, 6)
+      )
+    );
+  }, []);
+
+  const blossoms: Array<{
+    pos: [number, number, number];
+    rot: [number, number, number];
+    col: string;
+    s: number;
+  }> = [
+    { pos: [-0.14, 0.72, 0.07], rot: [0.3, -0.5, 0.2], col: '#f79ab4', s: 0.36 },
+    { pos: [-0.2, 0.79, 0.09], rot: [0.2, -0.3, 0.5], col: '#ffd2e0', s: 0.34 },
+    { pos: [-0.08, 0.66, 0.06], rot: [0.4, 0.2, -0.3], col: '#eb7597', s: 0.32 },
+    { pos: [0.12, 0.7, 0.05], rot: [0.2, 0.5, -0.2], col: '#f79ab4', s: 0.38 },
+    { pos: [0.21, 0.82, 0.06], rot: [0.3, 0.4, 0.4], col: '#ffd2e0', s: 0.34 },
+    { pos: [0.16, 0.76, -0.02], rot: [-0.2, 0.8, 0.1], col: '#f79ab4', s: 0.3 },
+    { pos: [-0.05, 0.82, -0.06], rot: [0.3, -0.2, 0.3], col: '#ffd2e0', s: 0.36 },
+    { pos: [-0.08, 0.9, -0.08], rot: [0.1, 0.2, -0.4], col: '#f79ab4', s: 0.33 },
+    { pos: [0.02, 0.86, -0.02], rot: [0.4, 0.3, 0.2], col: '#ffe1eb', s: 0.35 },
+    { pos: [0.09, 0.64, 0.14], rot: [0.5, 0.3, -0.2], col: '#f79ab4', s: 0.35 },
+    { pos: [0.16, 0.73, 0.17], rot: [0.3, 0.4, 0.2], col: '#ffd2e0', s: 0.32 },
+    { pos: [-0.15, 0.61, -0.02], rot: [0.2, -0.7, 0.4], col: '#eb7597', s: 0.34 },
+    { pos: [-0.23, 0.68, -0.03], rot: [0.3, -0.6, -0.2], col: '#ffd2e0', s: 0.32 },
+    { pos: [0.01, 0.72, 0.09], rot: [0.35, 0.1, 0.1], col: '#f79ab4', s: 0.36 },
+    { pos: [-0.09, 0.76, -0.04], rot: [0.2, -0.4, 0.5], col: '#ffd2e0', s: 0.3 },
+    { pos: [0.07, 0.78, 0.08], rot: [0.4, 0.3, -0.3], col: '#eb7597', s: 0.32 },
   ];
 
   return (
     <group>
-      {/* Hexagonal lacquered red/gold box */}
-      <mesh position={[0, 0.052, 0]} castShadow receiveShadow>
-        <cylinderGeometry args={[0.215, 0.2, 0.104, 6]} />
-        <meshStandardMaterial color="#a61920" roughness={0.28} metalness={0.08} />
+      {/* Carved rosewood ring stand */}
+      <mesh position={[0, 0.018, 0]} castShadow receiveShadow>
+        <cylinderGeometry args={[0.115, 0.128, 0.036, 20]} />
+        <meshStandardMaterial color="#3c2112" roughness={0.48} />
       </mesh>
-      {/* Gold rim */}
-      <mesh position={[0, 0.104, 0]}>
-        <cylinderGeometry args={[0.22, 0.22, 0.018, 6]} />
-        <meshStandardMaterial color="#e0b044" metalness={0.55} roughness={0.3} />
+      {/* Graceful Bát Tràng cobalt blue-and-white bottle vase */}
+      <mesh geometry={vaseGeo} position={[0, 0.034, 0]} castShadow receiveShadow>
+        <meshStandardMaterial map={porcelainTex} roughness={0.14} metalness={0.05} />
       </mesh>
-      {/* Inner cream tray */}
-      <mesh position={[0, 0.114, 0]}>
-        <cylinderGeometry args={[0.19, 0.19, 0.01, 6]} />
-        <meshStandardMaterial color="#f5e6c8" roughness={0.6} />
+      <mesh position={[0, 0.516, 0]} rotation={[Math.PI / 2, 0, 0]}>
+        <torusGeometry args={[0.09, 0.008, 8, 22]} />
+        <meshStandardMaterial color="#1d447e" roughness={0.2} />
       </mesh>
-      {/* Colorful candied fruits (mứt Tết) */}
-      {candies.map(([x, z, color], idx) => (
-        <mesh key={idx} position={[x, 0.128, z]} scale={[1.1, 0.65, 1]}>
-          <sphereGeometry args={[0.042, 10, 8]} />
-          <meshStandardMaterial color={color} roughness={0.48} />
+
+      {/* Organic arching wooden peach blossom branches */}
+      {vaseBranches.map((geo, idx) => (
+        <mesh key={`br-${idx}`} geometry={geo} castShadow>
+          <meshStandardMaterial color="#4e3020" roughness={0.82} />
         </mesh>
       ))}
-    </group>
-  );
-}
 
-function BinhHoaLocModel() {
-  const tex = useMemo(() => createVaseBlueWhiteTexture(), []);
-  useEffect(() => () => tex.dispose(), [tex]);
+      {/* Sculpted 5-petal peach blossoms + golden stamen centers */}
+      {blossoms.map((b, idx) => (
+        <group key={`fl-${idx}`} position={b.pos} rotation={b.rot} scale={[b.s, b.s, b.s]}>
+          <mesh geometry={blossomGeo}>
+            <meshStandardMaterial color={b.col} roughness={0.42} />
+          </mesh>
+          <mesh position={[0, 0, 0.025]}>
+            <sphereGeometry args={[0.034, 8, 8]} />
+            <meshStandardMaterial color="#f5b832" emissive="#e8a21a" emissiveIntensity={0.2} />
+          </mesh>
+        </group>
+      ))}
 
-  return (
-    <group>
-      {/* Vase body */}
-      <mesh position={[0, 0.19, 0]} castShadow>
-        <sphereGeometry args={[0.15, 18, 14]} />
-        <meshStandardMaterial map={tex} roughness={0.28} />
-      </mesh>
-      <mesh position={[0, 0.36, 0]} castShadow>
-        <cylinderGeometry args={[0.072, 0.085, 0.18, 16]} />
-        <meshStandardMaterial color="#f7f4ec" roughness={0.28} />
-      </mesh>
-      <mesh position={[0, 0.45, 0]}>
-        <torusGeometry args={[0.076, 0.016, 8, 16]} />
-        <meshStandardMaterial color="#1d447e" roughness={0.28} />
-      </mesh>
-      {/* Spring blossom twigs */}
-      <mesh position={[-0.04, 0.56, 0]} rotation={[0.1, 0, 0.25]}>
-        <cylinderGeometry args={[0.012, 0.018, 0.34, 6]} />
-        <meshStandardMaterial color="#593a27" roughness={0.85} />
-      </mesh>
-      <mesh position={[0.05, 0.58, 0.02]} rotation={[-0.12, 0, -0.3]}>
-        <cylinderGeometry args={[0.01, 0.016, 0.38, 6]} />
-        <meshStandardMaterial color="#593a27" roughness={0.85} />
-      </mesh>
+      {/* Fresh spring leaf tips (lộc non) */}
       {[
-        [-0.09, 0.68, 0.03, '#f48fa8'],
-        [-0.02, 0.72, -0.02, '#ffd1de'],
-        [0.11, 0.7, 0.04, '#f48fa8'],
-        [0.06, 0.62, 0.06, '#ffd54f'],
-        [-0.05, 0.61, -0.05, '#ffd1de'],
-      ].map(([x, y, z, col], idx) => (
-        <mesh key={idx} position={[x as number, y as number, z as number]}>
-          <dodecahedronGeometry args={[0.052, 0]} />
-          <meshStandardMaterial color={col as string} roughness={0.5} />
+        [-0.17, 0.74, 0.06, -0.9],
+        [0.18, 0.77, 0.05, 0.85],
+        [-0.04, 0.86, -0.06, -0.4],
+        [0.13, 0.68, 0.14, 0.7],
+      ].map(([x, y, z, rz], idx) => (
+        <mesh
+          key={`vlf-${idx}`}
+          geometry={leafGeo}
+          position={[x, y, z]}
+          rotation={[0.25, idx * 0.8, rz]}
+          scale={[0.52, 0.52, 0.52]}
+        >
+          <meshStandardMaterial color="#67a84f" roughness={0.48} />
         </mesh>
       ))}
     </group>
   );
 }
 
-function GoldIngot({ pos, rotY = 0 }: { pos: [number, number, number]; rotY?: number }) {
+function GoldSyceeIngot({
+  pos,
+  rotY = 0,
+  scale = 1,
+}: {
+  pos: [number, number, number];
+  rotY?: number;
+  scale?: number;
+}) {
+  const boatGeo = useMemo(() => getSyceeBoatGeometry(), []);
+
   return (
-    <group position={pos} rotation={[0, rotY, 0]}>
-      <mesh castShadow scale={[1.4, 0.68, 0.78]}>
-        <boxGeometry args={[0.14, 0.1, 0.11]} />
-        <meshStandardMaterial color="#f5b82e" metalness={0.82} roughness={0.22} />
+    <group position={pos} rotation={[0, rotY, 0]} scale={[scale, scale, scale]}>
+      {/* Upturned crescent gold boat hull (Kim Nguyên Bảo) */}
+      <mesh geometry={boatGeo} castShadow receiveShadow>
+        <meshStandardMaterial color="#f5bd2e" metalness={0.92} roughness={0.16} />
       </mesh>
-      <mesh position={[0, 0.038, 0]} scale={[0.92, 0.85, 0.75]}>
-        <sphereGeometry args={[0.068, 12, 10]} />
-        <meshStandardMaterial color="#ffd55c" metalness={0.85} roughness={0.18} />
+      {/* Plump glowing golden pearl nestled in center */}
+      <mesh position={[0, 0.056, 0]} scale={[1.15, 0.92, 0.86]} castShadow>
+        <sphereGeometry args={[0.046, 16, 14]} />
+        <meshStandardMaterial color="#ffdf6e" metalness={0.94} roughness={0.12} />
       </mesh>
     </group>
   );
 }
 
 function ThoiVangTaiLocModel() {
+  const plinthGeo = useMemo(() => getRoundedSlabGeometry(0.4, 0.052, 0.3, 0.045, 0.014), []);
+  const brocadeTex = useMemo(() => getBrocadeTexture('#9e161d', '#f0c14b', 'cushion'), []);
+
   return (
-    <group>
-      {/* Red velvet base */}
-      <mesh position={[0, 0.02, 0]} castShadow receiveShadow>
-        <boxGeometry args={[0.38, 0.04, 0.28]} />
-        <meshStandardMaterial color="#9e1b22" roughness={0.7} />
+    <group scale={[1.08, 1.08, 1.08]}>
+      {/* Plush crimson-gold brocade display pillow plinth */}
+      <mesh geometry={plinthGeo} position={[0, 0.026, 0]} castShadow receiveShadow>
+        <meshStandardMaterial map={brocadeTex} roughness={0.62} />
       </mesh>
-      <GoldIngot pos={[-0.095, 0.072, 0.01]} rotY={0.14} />
-      <GoldIngot pos={[0.095, 0.072, 0.01]} rotY={-0.14} />
-      <GoldIngot pos={[0, 0.142, 0]} rotY={0.05} />
+      {/* Gold cord trim around plinth */}
+      {[
+        [-0.185, 0.026, 0.135],
+        [0.185, 0.026, 0.135],
+        [-0.185, 0.026, -0.135],
+        [0.185, 0.026, -0.135],
+      ].map(([x, y, z], i) => (
+        <mesh key={`tas-${i}`} position={[x, y, z]}>
+          <sphereGeometry args={[0.018, 8, 8]} />
+          <meshStandardMaterial color="#f0bf48" metalness={0.75} roughness={0.24} />
+        </mesh>
+      ))}
+
+      {/* Pyramid stack of 3 gleaming boat-shaped Kim Nguyên Bảo ingots */}
+      <GoldSyceeIngot pos={[-0.088, 0.05, 0.015]} rotY={0.18} scale={1.05} />
+      <GoldSyceeIngot pos={[0.088, 0.05, 0.015]} rotY={-0.18} scale={1.05} />
+      <GoldSyceeIngot pos={[0, 0.125, -0.01]} rotY={0.05} scale={1.08} />
+
+      {/* 3 ancient brass square-hole lucky coins (tiền xu cổ) at front */}
+      {[
+        [-0.06, 0.055, 0.105, 0.2],
+        [0.01, 0.056, 0.115, -0.15],
+        [0.072, 0.055, 0.102, 0.35],
+      ].map(([x, y, z, rz], idx) => (
+        <mesh key={`coin-${idx}`} position={[x, y, z]} rotation={[Math.PI / 2, 0, rz]} castShadow>
+          <torusGeometry args={[0.024, 0.0085, 8, 16]} />
+          <meshStandardMaterial color="#f2c042" metalness={0.88} roughness={0.2} />
+        </mesh>
+      ))}
     </group>
   );
 }
 
 function MeoThanTaiModel() {
   const pawRef = useRef<THREE.Group>(null);
-  const faceTex = useMemo(() => createCuteFaceTexture('#faf5eb'), []);
-  useEffect(() => () => faceTex.dispose(), [faceTex]);
+  const faceTex = useMemo(() => getCatFaceTexture(), []);
+  const cushionGeo = useMemo(() => getRoundedSlabGeometry(0.35, 0.068, 0.32, 0.05, 0.018), []);
+  const cushionTex = useMemo(() => getBrocadeTexture('#b51a22', '#f2c652', 'cushion'), []);
+  const kobanTex = useMemo(
+    () =>
+      getCalligraphyTexture({
+        bgColor: '#f5c43d',
+        textColor: '#9e1920',
+        text: 'Tài\nLộc',
+        borderColor: '#c98e1e',
+        width: 128,
+        height: 192,
+        fontSize: 40,
+      }),
+    []
+  );
+
+  const catBodyGeo = useMemo(
+    () =>
+      getCachedGeo('cat:body', () => {
+        const pts = [
+          new THREE.Vector2(0.002, 0.0),
+          new THREE.Vector2(0.118, 0.008),
+          new THREE.Vector2(0.152, 0.065),
+          new THREE.Vector2(0.156, 0.135),
+          new THREE.Vector2(0.138, 0.215),
+          new THREE.Vector2(0.102, 0.27),
+          new THREE.Vector2(0.002, 0.285),
+        ];
+        return new THREE.LatheGeometry(pts, 24);
+      }),
+    []
+  );
+
+  const catHeadGeo = useMemo(
+    () =>
+      getCachedGeo('cat:head', () => {
+        const pts = [
+          new THREE.Vector2(0.002, -0.112),
+          new THREE.Vector2(0.075, -0.106),
+          new THREE.Vector2(0.132, -0.058),
+          new THREE.Vector2(0.145, -0.005),
+          new THREE.Vector2(0.138, 0.056),
+          new THREE.Vector2(0.104, 0.104),
+          new THREE.Vector2(0.045, 0.125),
+          new THREE.Vector2(0.002, 0.128),
+        ];
+        return new THREE.LatheGeometry(pts, 26);
+      }),
+    []
+  );
 
   useFrame(({ clock }) => {
     if (pawRef.current) {
-      pawRef.current.rotation.x = -0.3 + Math.sin(clock.getElapsedTime() * 3.4) * 0.42;
+      pawRef.current.rotation.x = -0.35 + Math.sin(clock.getElapsedTime() * 3.2) * 0.38;
     }
   });
 
   return (
-    <group>
-      {/* Red velvet cushion */}
-      <mesh position={[0, 0.03, 0]} castShadow receiveShadow>
-        <boxGeometry args={[0.32, 0.06, 0.3]} />
-        <meshStandardMaterial color="#b51e24" roughness={0.78} />
+    <group scale={[1.06, 1.06, 1.06]}>
+      {/* Plush brocade lucky cushion with gold corner tassels */}
+      <mesh geometry={cushionGeo} position={[0, 0.034, 0]} castShadow receiveShadow>
+        <meshStandardMaterial map={cushionTex} roughness={0.68} />
       </mesh>
-      {/* Chubby white body */}
-      <mesh position={[0, 0.2, 0]} scale={[1, 1.05, 0.92]} castShadow>
-        <sphereGeometry args={[0.145, 16, 14]} />
-        <meshStandardMaterial color="#fbf6ec" roughness={0.32} />
+      {[
+        [-0.16, 0.032, 0.145],
+        [0.16, 0.032, 0.145],
+        [-0.16, 0.032, -0.145],
+        [0.16, 0.032, -0.145],
+      ].map(([x, y, z], i) => (
+        <mesh key={`ctas-${i}`} position={[x, y, z]}>
+          <sphereGeometry args={[0.018, 8, 8]} />
+          <meshStandardMaterial color="#f2c44c" metalness={0.68} roughness={0.28} />
+        </mesh>
+      ))}
+
+      {/* Sculpted plump glossy ceramic body */}
+      <mesh geometry={catBodyGeo} position={[0, 0.065, 0]} castShadow receiveShadow>
+        <meshStandardMaterial color="#fdf8ee" roughness={0.2} metalness={0.04} />
       </mesh>
-      {/* Red collar + gold bell */}
-      <mesh position={[0, 0.31, 0]} rotation={[Math.PI / 2, 0, 0]}>
-        <torusGeometry args={[0.1, 0.018, 8, 18]} />
-        <meshStandardMaterial color="#d62828" roughness={0.45} />
+      {/* Cute tucked front feet */}
+      {[-0.085, 0.085].map((fx, i) => (
+        <mesh key={`foot-${i}`} position={[fx, 0.095, 0.122]} scale={[1.05, 0.65, 1.25]} castShadow>
+          <sphereGeometry args={[0.042, 12, 10]} />
+          <meshStandardMaterial color="#fdf8ee" roughness={0.22} />
+        </mesh>
+      ))}
+      {/* Curled lucky tail wrapping around back-left */}
+      <mesh position={[-0.145, 0.13, -0.055]} rotation={[0.4, 0.3, 0.9]} castShadow>
+        <capsuleGeometry args={[0.028, 0.09, 6, 10]} />
+        <meshStandardMaterial color="#fdf8ee" roughness={0.24} />
       </mesh>
-      <mesh position={[0, 0.29, 0.115]}>
-        <sphereGeometry args={[0.03, 10, 8]} />
-        <meshStandardMaterial color="#f5bd38" metalness={0.8} roughness={0.22} />
+
+      {/* Red silk collar + scalloped bib + gleaming golden bell */}
+      <mesh position={[0, 0.325, 0]} rotation={[Math.PI / 2, 0, 0]}>
+        <torusGeometry args={[0.105, 0.018, 10, 22]} />
+        <meshStandardMaterial color="#d42026" roughness={0.4} />
       </mesh>
-      {/* Animated waving lucky paw */}
-      <group ref={pawRef} position={[0.135, 0.24, 0.04]}>
-        <mesh position={[0, 0.08, 0]} castShadow>
-          <capsuleGeometry args={[0.036, 0.1, 6, 8]} />
-          <meshStandardMaterial color="#fbf6ec" roughness={0.32} />
+      <mesh position={[0, 0.275, 0.125]} rotation={[-0.28, 0, 0]} scale={[1.25, 0.85, 0.35]}>
+        <sphereGeometry args={[0.068, 12, 10]} />
+        <meshStandardMaterial color="#c81b22" roughness={0.48} />
+      </mesh>
+      <mesh position={[0, 0.305, 0.132]}>
+        <sphereGeometry args={[0.028, 14, 12]} />
+        <meshStandardMaterial color="#f8c83c" metalness={0.9} roughness={0.14} />
+      </mesh>
+
+      {/* Left paw hugging golden Koban oval coin ("Tài Lộc") */}
+      <group position={[-0.048, 0.195, 0.142]} rotation={[-0.1, 0.12, -0.1]}>
+        <mesh castShadow>
+          <boxGeometry args={[0.088, 0.132, 0.018]} />
+          <meshStandardMaterial map={kobanTex} metalness={0.62} roughness={0.24} />
         </mesh>
       </group>
-      {/* Cute head */}
-      <group position={[0, 0.4, 0.01]}>
-        <mesh rotation={[0, -Math.PI / 2, 0]} castShadow>
-          <sphereGeometry args={[0.125, 16, 14]} />
-          <meshStandardMaterial map={faceTex} roughness={0.34} />
+      <mesh position={[-0.118, 0.215, 0.115]} rotation={[0.2, 0.4, -0.5]} castShadow>
+        <capsuleGeometry args={[0.032, 0.07, 8, 10]} />
+        <meshStandardMaterial color="#fdf8ee" roughness={0.22} />
+      </mesh>
+
+      {/* Animated beckoning right lucky paw with soft pink pad */}
+      <group ref={pawRef} position={[0.142, 0.265, 0.045]}>
+        <mesh position={[0, 0.072, 0]} castShadow>
+          <capsuleGeometry args={[0.038, 0.095, 8, 12]} />
+          <meshStandardMaterial color="#fdf8ee" roughness={0.2} />
         </mesh>
-        {/* Ears */}
-        <mesh position={[-0.08, 0.1, 0]} rotation={[0, 0, 0.32]}>
-          <coneGeometry args={[0.045, 0.085, 4]} />
-          <meshStandardMaterial color="#fbf6ec" roughness={0.34} />
+        <mesh position={[0, 0.115, 0.034]} scale={[1, 1.05, 0.45]}>
+          <sphereGeometry args={[0.024, 10, 8]} />
+          <meshStandardMaterial color="#f5a2b0" roughness={0.45} />
         </mesh>
-        <mesh position={[0.08, 0.1, 0]} rotation={[0, 0, -0.32]}>
-          <coneGeometry args={[0.045, 0.085, 4]} />
-          <meshStandardMaterial color="#d62828" roughness={0.4} />
+      </group>
+
+      {/* Adorable sculpted Maneki-Neko head with rounded pink-lined cat ears */}
+      <group position={[0, 0.445, 0.01]}>
+        <mesh geometry={catHeadGeo} rotation={[0, Math.PI, 0]} castShadow receiveShadow>
+          <meshStandardMaterial map={faceTex} roughness={0.22} metalness={0.03} />
         </mesh>
+        {/* Left & right soft rounded ceramic cat ears with pink inner triangles */}
+        {[
+          { x: -0.092, rz: 0.34, col: '#df6836' },
+          { x: 0.092, rz: -0.34, col: '#fdf8ee' },
+        ].map((ear, i) => (
+          <group key={`ear-${i}`} position={[ear.x, 0.105, -0.005]} rotation={[0.08, 0, ear.rz]}>
+            <mesh scale={[1.05, 1.0, 0.65]} castShadow>
+              <coneGeometry args={[0.052, 0.098, 12]} />
+              <meshStandardMaterial color={ear.col} roughness={0.26} />
+            </mesh>
+            <mesh position={[0, -0.008, 0.022]} scale={[0.72, 0.72, 0.45]}>
+              <coneGeometry args={[0.038, 0.072, 10]} />
+              <meshStandardMaterial color="#f5a6b5" roughness={0.42} />
+            </mesh>
+          </group>
+        ))}
       </group>
     </group>
   );
 }
-
+// ============================================================================
+// 11, 12, 13, 14. WALL DECORATIONS (CÂU ĐỐI, LỒNG ĐÈN, DÂY PHÁO, QUẠT GIẤY)
+// ============================================================================
 function CauDoiDoModel() {
   const leftTex = useMemo(
-    () => createCalligraphyTexture('#b5171e', '#f8d264', 'Vạn\nSự\nNhư\nÝ', '#e6b84c', 128, 384, 56),
+    () =>
+      getCalligraphyTexture({
+        bgColor: '#b8151c',
+        textColor: '#ffe07a',
+        text: 'Vạn\nSự\nNhư\nÝ',
+        borderColor: '#ebb947',
+        width: 192,
+        height: 512,
+        fontSize: 72,
+        showSeal: true,
+      }),
     []
   );
   const rightTex = useMemo(
-    () => createCalligraphyTexture('#b5171e', '#f8d264', 'An\nKhang\nThịnh\nVượng', '#e6b84c', 128, 384, 42),
+    () =>
+      getCalligraphyTexture({
+        bgColor: '#b8151c',
+        textColor: '#ffe07a',
+        text: 'An\nKhang\nThịnh\nVượng',
+        borderColor: '#ebb947',
+        width: 192,
+        height: 512,
+        fontSize: 52,
+        showSeal: true,
+      }),
     []
   );
-
-  useEffect(() => () => leftTex.dispose(), [leftTex]);
-  useEffect(() => () => rightTex.dispose(), [rightTex]);
 
   return (
     <group>
       {[
-        { x: -0.22, tex: leftTex },
-        { x: 0.22, tex: rightTex },
+        { x: -0.27, tex: leftTex },
+        { x: 0.27, tex: rightTex },
       ].map((scroll, idx) => (
         <group key={idx} position={[scroll.x, 0, 0]}>
+          {/* Triangular golden hanging cord & brass wall pin */}
+          <mesh position={[0, 0.56, 0.008]}>
+            <sphereGeometry args={[0.018, 10, 8]} />
+            <meshStandardMaterial color="#e8bc4c" metalness={0.78} roughness={0.22} />
+          </mesh>
+          <mesh position={[-0.06, 0.505, 0.008]} rotation={[0, 0, -0.78]}>
+            <cylinderGeometry args={[0.005, 0.005, 0.16, 6]} />
+            <meshStandardMaterial color="#e8bc4c" metalness={0.6} roughness={0.32} />
+          </mesh>
+          <mesh position={[0.06, 0.505, 0.008]} rotation={[0, 0, 0.78]}>
+            <cylinderGeometry args={[0.005, 0.005, 0.16, 6]} />
+            <meshStandardMaterial color="#e8bc4c" metalness={0.6} roughness={0.32} />
+          </mesh>
+
+          {/* Silk brocade calligraphy banner */}
           <mesh castShadow>
-            <boxGeometry args={[0.26, 0.88, 0.025]} />
-            <meshStandardMaterial map={scroll.tex} roughness={0.52} />
+            <boxGeometry args={[0.275, 0.9, 0.024]} />
+            <meshStandardMaterial map={scroll.tex} roughness={0.45} />
           </mesh>
-          {/* Wooden top & bottom rollers */}
-          <mesh position={[0, 0.45, 0.008]} rotation={[0, 0, Math.PI / 2]}>
-            <cylinderGeometry args={[0.022, 0.022, 0.34, 10]} />
-            <meshStandardMaterial color="#4a2b18" roughness={0.55} />
+
+          {/* Turned rosewood rollers with gleaming brass end caps */}
+          {[0.46, -0.46].map((ry, rIdx) => (
+            <group key={`rol-${rIdx}`} position={[0, ry, 0.008]}>
+              <mesh rotation={[0, 0, Math.PI / 2]} castShadow>
+                <cylinderGeometry args={[0.022, 0.022, 0.34, 14]} />
+                <meshStandardMaterial color="#422314" roughness={0.42} />
+              </mesh>
+              {[-0.178, 0.178].map((ex, eIdx) => (
+                <mesh key={`ec-${eIdx}`} position={[ex, 0, 0]} rotation={[0, 0, Math.PI / 2]}>
+                  <cylinderGeometry args={[0.025, 0.025, 0.032, 12]} />
+                  <meshStandardMaterial color="#ecc04c" metalness={0.8} roughness={0.22} />
+                </mesh>
+              ))}
+            </group>
+          ))}
+
+          {/* Gold bead & layered silk tassel */}
+          <mesh position={[0, -0.505, 0.008]}>
+            <sphereGeometry args={[0.018, 10, 8]} />
+            <meshStandardMaterial color="#ecc04c" metalness={0.75} roughness={0.24} />
           </mesh>
-          <mesh position={[0, -0.45, 0.008]} rotation={[0, 0, Math.PI / 2]}>
-            <cylinderGeometry args={[0.022, 0.022, 0.34, 10]} />
-            <meshStandardMaterial color="#4a2b18" roughness={0.55} />
-          </mesh>
-          {/* Tassel */}
-          <mesh position={[0, -0.56, 0.008]}>
-            <cylinderGeometry args={[0.015, 0.028, 0.16, 8]} />
-            <meshStandardMaterial color="#e0a42b" roughness={0.55} />
+          <mesh position={[0, -0.605, 0.008]}>
+            <cylinderGeometry args={[0.014, 0.032, 0.18, 12]} />
+            <meshStandardMaterial color="#e6a628" roughness={0.5} />
           </mesh>
         </group>
       ))}
@@ -1055,238 +1488,373 @@ function CauDoiDoModel() {
 }
 
 function LongDenTronModel() {
+  const swayRef = useRef<THREE.Group>(null);
+  const silkTex = useMemo(
+    () => getLanternSilkTexture('#d41f24', '#f8ca59', 'Phúc'),
+    []
+  );
+
+  const lanternGeo = useMemo(
+    () =>
+      getCachedGeo('lantern:round', () => {
+        const pts = [
+          new THREE.Vector2(0.002, -0.21),
+          new THREE.Vector2(0.095, -0.205),
+          new THREE.Vector2(0.185, -0.158),
+          new THREE.Vector2(0.246, -0.072),
+          new THREE.Vector2(0.258, 0.0),
+          new THREE.Vector2(0.246, 0.072),
+          new THREE.Vector2(0.185, 0.158),
+          new THREE.Vector2(0.095, 0.205),
+          new THREE.Vector2(0.002, 0.21),
+        ];
+        return new THREE.LatheGeometry(pts, 28);
+      }),
+    []
+  );
+
+  useFrame(({ clock }) => {
+    if (swayRef.current) {
+      swayRef.current.rotation.z = Math.sin(clock.getElapsedTime() * 1.45) * 0.045;
+    }
+  });
+
   return (
-    <group>
-      <mesh position={[0, 0.32, 0]}>
-        <cylinderGeometry args={[0.01, 0.01, 0.18, 6]} />
-        <meshStandardMaterial color="#e6b84c" metalness={0.5} />
+    <group ref={swayRef}>
+      {/* Golden hanging cord + lucky red diamond knot */}
+      <mesh position={[0, 0.34, 0]}>
+        <cylinderGeometry args={[0.009, 0.009, 0.18, 8]} />
+        <meshStandardMaterial color="#e8bc4c" metalness={0.75} roughness={0.24} />
       </mesh>
-      <mesh scale={[1, 0.84, 1]} castShadow>
-        <sphereGeometry args={[0.24, 18, 14]} />
+      <mesh position={[0, 0.265, 0]} rotation={[0, 0, Math.PI / 4]}>
+        <boxGeometry args={[0.045, 0.045, 0.022]} />
+        <meshStandardMaterial color="#cc1b22" roughness={0.45} />
+      </mesh>
+
+      {/* Sculpted glowing silk lantern body */}
+      <mesh geometry={lanternGeo} castShadow>
         <meshStandardMaterial
-          color="#cf2126"
-          emissive="#ff5c28"
-          emissiveIntensity={0.62}
-          roughness={0.45}
+          map={silkTex}
+          emissive="#ba1810"
+          emissiveIntensity={0.44}
+          roughness={0.38}
         />
       </mesh>
-      {/* Subtle gold ribs */}
-      <mesh scale={[1.01, 0.85, 1.01]}>
-        <sphereGeometry args={[0.24, 10, 8]} />
-        <meshStandardMaterial color="#e6b84c" wireframe transparent opacity={0.35} />
+
+      {/* Ornate tiered brass & dark-lacquer top and bottom collars */}
+      {[0.215, -0.215].map((cy, idx) => (
+        <group key={`cap-${idx}`} position={[0, cy, 0]}>
+          <mesh>
+            <cylinderGeometry args={[0.105, 0.118, 0.036, 18]} />
+            <meshStandardMaterial color="#eab946" metalness={0.82} roughness={0.22} />
+          </mesh>
+          <mesh position={[0, idx === 0 ? 0.024 : -0.024, 0]}>
+            <cylinderGeometry args={[0.072, 0.095, 0.024, 16]} />
+            <meshStandardMaterial color="#4a2216" roughness={0.45} />
+          </mesh>
+        </group>
+      ))}
+
+      {/* Golden bead + lush flowing tassel */}
+      <mesh position={[0, -0.272, 0]}>
+        <sphereGeometry args={[0.026, 12, 10]} />
+        <meshStandardMaterial color="#f5c64c" metalness={0.82} roughness={0.2} />
       </mesh>
-      {/* Gold caps */}
-      <mesh position={[0, 0.2, 0]}>
-        <cylinderGeometry args={[0.085, 0.12, 0.055, 12]} />
-        <meshStandardMaterial color="#e6b84c" metalness={0.68} roughness={0.28} />
-      </mesh>
-      <mesh position={[0, -0.2, 0]}>
-        <cylinderGeometry args={[0.12, 0.085, 0.055, 12]} />
-        <meshStandardMaterial color="#e6b84c" metalness={0.68} roughness={0.28} />
-      </mesh>
-      <mesh position={[0, -0.35, 0]}>
-        <cylinderGeometry args={[0.018, 0.036, 0.22, 8]} />
-        <meshStandardMaterial color="#ebaa2a" roughness={0.55} />
+      <mesh position={[0, -0.4, 0]}>
+        <cylinderGeometry args={[0.016, 0.042, 0.24, 12]} />
+        <meshStandardMaterial color="#e8a424" roughness={0.5} />
       </mesh>
     </group>
   );
 }
 
 function DayPhaoTetModel() {
-  const sparkRef = useRef<THREE.Mesh>(null);
+  const sparkGroupRef = useRef<THREE.Group>(null);
+  const plaqueTex = useMemo(
+    () =>
+      getCalligraphyTexture({
+        bgColor: '#c41820',
+        textColor: '#ffea94',
+        text: 'Phúc',
+        borderColor: '#f2c44c',
+        width: 192,
+        height: 192,
+        fontSize: 66,
+      }),
+    []
+  );
+
   useFrame(({ clock }) => {
-    if (sparkRef.current) {
-      const s = 0.85 + Math.sin(clock.getElapsedTime() * 14) * 0.35;
-      sparkRef.current.scale.setScalar(s);
+    if (sparkGroupRef.current) {
+      const t = clock.getElapsedTime();
+      const s = 0.86 + Math.sin(t * 15) * 0.28;
+      sparkGroupRef.current.scale.setScalar(s);
+      sparkGroupRef.current.rotation.z = t * 2.2;
     }
   });
 
+  const rows = [-0.26, -0.18, -0.1, -0.02, 0.06, 0.14, 0.22];
+
   return (
     <group>
-      {/* Top golden diamond plaque */}
-      <mesh position={[0, 0.34, 0.02]} rotation={[0, 0, Math.PI / 4]} castShadow>
-        <boxGeometry args={[0.2, 0.2, 0.03]} />
-        <meshStandardMaterial color="#e6b84c" metalness={0.55} roughness={0.3} />
+      {/* Golden hanging loop */}
+      <mesh position={[0, 0.495, 0.018]}>
+        <torusGeometry args={[0.032, 0.008, 8, 16]} />
+        <meshStandardMaterial color="#ecc04c" metalness={0.8} roughness={0.22} />
       </mesh>
-      {/* Firecracker cluster hanging down */}
-      {[-0.22, -0.11, 0, 0.11, 0.22].map((dy, idx) => (
-        <group key={idx} position={[0, dy, 0.02]}>
-          <mesh position={[-0.065, 0, 0]} rotation={[0, 0, 0.42]} castShadow>
-            <cylinderGeometry args={[0.024, 0.024, 0.14, 8]} />
-            <meshStandardMaterial color="#d62828" roughness={0.42} />
-          </mesh>
-          <mesh position={[0.065, 0, 0]} rotation={[0, 0, -0.42]} castShadow>
-            <cylinderGeometry args={[0.024, 0.024, 0.14, 8]} />
-            <meshStandardMaterial color="#d62828" roughness={0.42} />
-          </mesh>
+      {/* Ornate diamond brocade "Phúc" plaque */}
+      <group position={[0, 0.365, 0.02]}>
+        <mesh rotation={[0, 0, Math.PI / 4]} castShadow>
+          <boxGeometry args={[0.21, 0.21, 0.028]} />
+          <meshStandardMaterial color="#e8bc4c" metalness={0.74} roughness={0.24} />
+        </mesh>
+        <mesh position={[0, 0, 0.016]} rotation={[0, 0, Math.PI / 4]}>
+          <planeGeometry args={[0.175, 0.175]} />
+          <meshStandardMaterial map={plaqueTex} roughness={0.4} />
+        </mesh>
+      </group>
+
+      {/* Central braided golden fuse cord */}
+      <mesh position={[0, -0.02, 0.018]}>
+        <cylinderGeometry args={[0.011, 0.011, 0.62, 8]} />
+        <meshStandardMaterial color="#e6b23e" metalness={0.55} roughness={0.38} />
+      </mesh>
+
+      {/* 14 staggered gold-banded crimson firecrackers cascading naturally */}
+      {rows.map((dy, idx) => (
+        <group key={idx} position={[0, dy, 0.022]} rotation={[0, idx % 2 === 0 ? 0.16 : -0.16, 0]}>
+          {[-1, 1].map((side) => (
+            <group
+              key={side}
+              position={[side * 0.066, 0, 0]}
+              rotation={[0.08 * side, 0, side * -0.52]}
+            >
+              <mesh castShadow>
+                <cylinderGeometry args={[0.022, 0.022, 0.138, 12]} />
+                <meshStandardMaterial color="#d42026" roughness={0.34} />
+              </mesh>
+              {/* Gold foil end bands */}
+              <mesh position={[0, 0.052, 0]}>
+                <cylinderGeometry args={[0.0235, 0.0235, 0.018, 12]} />
+                <meshStandardMaterial color="#f5c64c" metalness={0.82} roughness={0.2} />
+              </mesh>
+              <mesh position={[0, -0.052, 0]}>
+                <cylinderGeometry args={[0.0235, 0.0235, 0.018, 12]} />
+                <meshStandardMaterial color="#f5c64c" metalness={0.82} roughness={0.2} />
+              </mesh>
+            </group>
+          ))}
         </group>
       ))}
-      {/* Golden fuse spark at bottom */}
-      <mesh ref={sparkRef} position={[0, -0.34, 0.03]}>
-        <dodecahedronGeometry args={[0.045, 0]} />
-        <meshStandardMaterial
-          color="#fff1a8"
-          emissive="#ffae24"
-          emissiveIntensity={2.2}
-        />
-      </mesh>
+
+      {/* Multi-layered flickering spark cluster at bottom fuse */}
+      <group ref={sparkGroupRef} position={[0, -0.35, 0.032]}>
+        <mesh>
+          <octahedronGeometry args={[0.044, 0]} />
+          <meshStandardMaterial
+            color="#fff7cc"
+            emissive="#ffae24"
+            emissiveIntensity={2.6}
+            toneMapped={false}
+          />
+        </mesh>
+        {[0, 1, 2, 3, 4, 5].map((i) => {
+          const a = (i * Math.PI) / 3;
+          return (
+            <mesh key={i} position={[Math.cos(a) * 0.058, Math.sin(a) * 0.058, 0.01]}>
+              <sphereGeometry args={[0.014, 6, 6]} />
+              <meshStandardMaterial
+                color="#ffe680"
+                emissive="#ff941a"
+                emissiveIntensity={2.4}
+                toneMapped={false}
+              />
+            </mesh>
+          );
+        })}
+      </group>
     </group>
   );
 }
 
 function QuatGiayDoModel() {
+  const fanGeo = useMemo(() => getPleatedFanGeometry(), []);
+  const fanTex = useMemo(() => getFanArtTexture(), []);
+
   return (
     <group position={[0, -0.1, 0]}>
-      {/* Pleated red semicircle fan */}
-      <mesh rotation={[0, 0, 0]} castShadow>
-        <circleGeometry args={[0.42, 18, 0, Math.PI]} />
-        <meshStandardMaterial color="#b5171e" side={THREE.DoubleSide} roughness={0.48} />
+      {/* True 3D 18-pleat accordion silk paper fan catching crisp directional light */}
+      <mesh geometry={fanGeo} castShadow receiveShadow>
+        <meshStandardMaterial
+          map={fanTex}
+          side={THREE.DoubleSide}
+          roughness={0.4}
+          metalness={0.08}
+        />
       </mesh>
-      {/* Outer gold border arc */}
-      <mesh>
-        <ringGeometry args={[0.37, 0.425, 22, 1, 0, Math.PI]} />
-        <meshStandardMaterial color="#e6b84c" side={THREE.DoubleSide} metalness={0.48} roughness={0.32} />
-      </mesh>
-      {/* Wooden fan ribs */}
-      {[-0.95, -0.48, 0, 0.48, 0.95].map((ang, idx) => (
-        <mesh key={idx} position={[0, 0, 0.008]} rotation={[0, 0, ang]}>
-          <boxGeometry args={[0.016, 0.42, 0.012]} />
-          <meshStandardMaterial color="#4c2c1a" roughness={0.6} />
+
+      {/* 9 sculpted dark rosewood fan ribs fanning from center pivot */}
+      {[-1.35, -1.02, -0.68, -0.34, 0, 0.34, 0.68, 1.02, 1.35].map((ang, idx) => (
+        <mesh
+          key={idx}
+          position={[Math.sin(ang) * 0.135, Math.cos(ang) * 0.135, 0.022]}
+          rotation={[0, 0, -ang]}
+          castShadow
+        >
+          <boxGeometry args={[0.013, 0.27, 0.012]} />
+          <meshStandardMaterial color="#422214" roughness={0.46} />
         </mesh>
       ))}
-      {/* Hanging tassel */}
-      <mesh position={[0, -0.14, 0.01]}>
-        <cylinderGeometry args={[0.015, 0.028, 0.22, 8]} />
-        <meshStandardMaterial color="#e6b84c" roughness={0.5} />
+
+      {/* Gleaming brass pivot rivet + lucky red knot + beaded golden tassel */}
+      <mesh position={[0, 0.005, 0.026]} rotation={[Math.PI / 2, 0, 0]}>
+        <cylinderGeometry args={[0.032, 0.032, 0.022, 14]} />
+        <meshStandardMaterial color="#ecc04c" metalness={0.82} roughness={0.22} />
+      </mesh>
+      <mesh position={[0, -0.058, 0.022]} rotation={[0, 0, Math.PI / 4]}>
+        <boxGeometry args={[0.048, 0.048, 0.018]} />
+        <meshStandardMaterial color="#c91b22" roughness={0.45} />
+      </mesh>
+      <mesh position={[0, -0.105, 0.022]}>
+        <sphereGeometry args={[0.019, 10, 8]} />
+        <meshStandardMaterial color="#f2c44c" metalness={0.78} roughness={0.22} />
+      </mesh>
+      <mesh position={[0, -0.22, 0.022]}>
+        <cylinderGeometry args={[0.014, 0.034, 0.21, 12]} />
+        <meshStandardMaterial color="#d42026" roughness={0.48} />
       </mesh>
     </group>
   );
 }
 
+// ============================================================================
+// 15, 16. TREE ORNAMENTS (BAO LÌ XÌ ĐỎ / VÀNG, ĐÈN LỒNG HỘI AN)
+// ============================================================================
 function BaoLiXiModel({ gold = false }: { gold?: boolean }) {
   const tex = useMemo(
     () =>
-      createCalligraphyTexture(
-        gold ? '#e8bc4a' : '#cc1f26',
-        gold ? '#9e1920' : '#ffe078',
-        'Lộc',
-        gold ? '#b51d23' : '#f2c852',
-        128,
-        192,
-        52
-      ),
+      getCalligraphyTexture({
+        bgColor: gold ? '#ebb942' : '#cc1c24',
+        textColor: gold ? '#9c161e' : '#ffe382',
+        text: gold ? 'Phúc' : 'Lộc',
+        borderColor: gold ? '#b51a22' : '#f5c852',
+        width: 192,
+        height: 288,
+        fontSize: 68,
+        envelopeFlap: true,
+      }),
     [gold]
   );
-  useEffect(() => () => tex.dispose(), [tex]);
 
   return (
-    <group>
+    <group scale={[1.22, 1.22, 1.22]}>
+      {/* Lucky top hanging knot */}
+      <mesh position={[0, 0.168, 0]} rotation={[0, 0, Math.PI / 4]}>
+        <boxGeometry args={[0.032, 0.032, 0.016]} />
+        <meshStandardMaterial color={gold ? '#c81c24' : '#f2c44c'} roughness={0.4} />
+      </mesh>
+      {/* Crisp brocade lucky envelope */}
       <mesh castShadow>
-        <boxGeometry args={[0.19, 0.29, 0.024]} />
-        <meshStandardMaterial map={tex} roughness={0.4} metalness={gold ? 0.55 : 0.08} />
+        <boxGeometry args={[0.195, 0.295, 0.024]} />
+        <meshStandardMaterial
+          map={tex}
+          roughness={gold ? 0.24 : 0.36}
+          metalness={gold ? 0.68 : 0.12}
+        />
       </mesh>
-      {/* Gold flap seal */}
-      <mesh position={[0, 0.08, 0.014]}>
-        <circleGeometry args={[0.032, 12]} />
-        <meshStandardMaterial color={gold ? '#b51d23' : '#f5c84c'} metalness={0.5} roughness={0.3} />
+      {/* Embossed circular medallion seal */}
+      <mesh position={[0, 0.082, 0.014]}>
+        <cylinderGeometry args={[0.032, 0.032, 0.006, 16]} />
+        <meshStandardMaterial
+          color={gold ? '#b51a22' : '#f7cb52'}
+          metalness={0.75}
+          roughness={0.22}
+        />
       </mesh>
-      {/* Tassel */}
-      <mesh position={[0, -0.21, 0]}>
-        <cylinderGeometry args={[0.012, 0.024, 0.12, 8]} />
-        <meshStandardMaterial color={gold ? '#c81d25' : '#f2c14e'} roughness={0.55} />
+      {/* Bead & flowing silk tassel */}
+      <mesh position={[0, -0.165, 0]}>
+        <sphereGeometry args={[0.016, 10, 8]} />
+        <meshStandardMaterial color={gold ? '#c81c24' : '#f5c64c'} metalness={0.7} roughness={0.24} />
+      </mesh>
+      <mesh position={[0, -0.24, 0]}>
+        <cylinderGeometry args={[0.012, 0.026, 0.13, 10]} />
+        <meshStandardMaterial color={gold ? '#c81b23' : '#f2bc42'} roughness={0.5} />
       </mesh>
     </group>
   );
 }
 
 function LongDenHoiAnModel() {
+  const silkTex = useMemo(
+    () => getLanternSilkTexture('#f28632', '#ffe285'),
+    []
+  );
+
+  const hoiAnGeo = useMemo(
+    () =>
+      getCachedGeo('lantern:hoian-lotus', () => {
+        // Traditional Hội An sculpted garlic-bulb / lotus silk lantern silhouette
+        const pts = [
+          new THREE.Vector2(0.002, -0.19),
+          new THREE.Vector2(0.056, -0.184),
+          new THREE.Vector2(0.112, -0.128),
+          new THREE.Vector2(0.155, -0.032),
+          new THREE.Vector2(0.152, 0.055),
+          new THREE.Vector2(0.105, 0.135),
+          new THREE.Vector2(0.052, 0.182),
+          new THREE.Vector2(0.002, 0.19),
+        ];
+        return new THREE.LatheGeometry(pts, 20);
+      }),
+    []
+  );
+
   return (
-    <group>
-      <mesh scale={[1, 1.18, 1]} castShadow>
-        <sphereGeometry args={[0.15, 6, 10]} />
+    <group scale={[1.22, 1.22, 1.22]}>
+      <mesh geometry={hoiAnGeo} castShadow>
         <meshStandardMaterial
-          color="#f48c42"
-          emissive="#ff9f43"
-          emissiveIntensity={0.72}
-          roughness={0.42}
+          map={silkTex}
+          emissive="#ff9f3c"
+          emissiveIntensity={0.76}
+          roughness={0.36}
         />
       </mesh>
-      <mesh position={[0, 0.17, 0]}>
-        <cylinderGeometry args={[0.045, 0.068, 0.045, 6]} />
-        <meshStandardMaterial color="#e6b84c" metalness={0.65} roughness={0.3} />
+      {/* Carved wood & brass collars */}
+      {[0.192, -0.192].map((cy, idx) => (
+        <group key={`hcap-${idx}`} position={[0, cy, 0]}>
+          <mesh>
+            <cylinderGeometry args={[0.058, 0.068, 0.034, 14]} />
+            <meshStandardMaterial color="#eab946" metalness={0.8} roughness={0.22} />
+          </mesh>
+          <mesh position={[0, idx === 0 ? 0.02 : -0.02, 0]}>
+            <cylinderGeometry args={[0.038, 0.052, 0.02, 12]} />
+            <meshStandardMaterial color="#422114" roughness={0.48} />
+          </mesh>
+        </group>
+      ))}
+      <mesh position={[0, -0.238, 0]}>
+        <sphereGeometry args={[0.02, 10, 8]} />
+        <meshStandardMaterial color="#f2c44c" metalness={0.78} roughness={0.22} />
       </mesh>
-      <mesh position={[0, -0.17, 0]}>
-        <cylinderGeometry args={[0.068, 0.045, 0.045, 6]} />
-        <meshStandardMaterial color="#e6b84c" metalness={0.65} roughness={0.3} />
-      </mesh>
-      <mesh position={[0, -0.28, 0]}>
-        <cylinderGeometry args={[0.012, 0.025, 0.16, 8]} />
-        <meshStandardMaterial color="#d62828" roughness={0.55} />
+      <mesh position={[0, -0.335, 0]}>
+        <cylinderGeometry args={[0.012, 0.028, 0.175, 10]} />
+        <meshStandardMaterial color="#d42026" roughness={0.5} />
       </mesh>
     </group>
   );
 }
 
+// ============================================================================
+// PROCEDURAL ITEM DISPATCHER & INTERACTIVE WRAPPER
+// ============================================================================
 function ProceduralTetItem({ itemType }: { itemType: TetItemId }) {
   switch (itemType) {
     case 'ong-ba-quay-quan':
-      return (
-        <group>
-          <ChibiFigure
-            xOffset={-0.19}
-            robeColor="#1d3557"
-            trimColor="#e6b84c"
-            hairColor="#e9e7e3"
-            withBeard
-            withGlasses
-            hatStyle="khan-dong"
-            holdingProp="teacup"
-            scale={0.94}
-          />
-          <ChibiFigure
-            xOffset={0.19}
-            robeColor="#6d2e46"
-            trimColor="#e6b84c"
-            hairColor="#e5e2dc"
-            hatStyle="bun"
-            holdingProp="lixi"
-            scale={0.9}
-          />
-        </group>
-      );
+      return <OngBaQuayQuanModel />;
     case 'bo-me-don-xuan':
-      return (
-        <group>
-          <ChibiFigure
-            xOffset={-0.19}
-            robeColor="#a61c22"
-            trimColor="#f2c852"
-            hairColor="#2b1f1a"
-            holdingProp="teacup"
-            scale={0.96}
-          />
-          <ChibiFigure
-            xOffset={0.19}
-            robeColor="#d63b3b"
-            trimColor="#f7d56a"
-            hairColor="#2b1f1a"
-            hatStyle="bun"
-            holdingProp="lixi"
-            scale={0.92}
-          />
-        </group>
-      );
+      return <BoMeDonXuanModel />;
     case 'em-be-ao-dai':
-      return (
-        <ChibiFigure
-          xOffset={0}
-          robeColor="#f5c02b"
-          trimColor="#d62828"
-          hairColor="#2a1d17"
-          holdingProp="double-lixi"
-          scale={0.82}
-        />
-      );
+      return <EmBeAoDaiModel />;
     case 'banh-chung':
       return <BanhChungModel />;
     case 'banh-tet':
@@ -1346,14 +1914,12 @@ export function TetItemMesh({
 
   const swayPhase = useMemo(() => slot.index * 0.91 + 0.35, [slot.index]);
 
-  // Smooth spring pop-in animation + gentle wind sway for tree ornaments
   useFrame(({ clock }, delta) => {
     const outer = outerGroupRef.current;
     if (outer) {
       if (popProgressRef.current < 1) {
         popProgressRef.current = Math.min(1, popProgressRef.current + delta * 3.1);
       }
-      // Subtle overshoot elastic curve for festive pop-in
       const p = popProgressRef.current;
       const overshoot = p < 1 ? 1 + Math.sin(p * Math.PI) * 0.16 * (1 - p) : 1;
       const currentScale = targetScale * p * overshoot;
@@ -1403,15 +1969,16 @@ export function TetItemMesh({
     proceduralNode
   );
 
-  // Badge vertical anchor tailored per group so sender tags float cleanly above items
   const badgeY =
     slot.group === 'family'
-      ? 1.46
-      : slot.group === 'wall'
-        ? 0.68
-        : slot.group === 'tree'
-          ? 0.42
-          : 0.68;
+      ? 1.88
+      : slot.group === 'shelf'
+        ? 0.85
+        : slot.group === 'wall'
+          ? 0.72
+          : slot.group === 'tree'
+            ? 0.48
+            : 0.68;
 
   const shortSender =
     wish.senderName.length > 16
@@ -1428,17 +1995,20 @@ export function TetItemMesh({
     >
       <group ref={outerGroupRef} scale={[0.001, 0.001, 0.001]}>
         <group ref={swayGroupRef}>
-          {/* Thin golden hanging cord for tree ornaments */}
           {isTreeOrnament && (
             <mesh position={[0, 0.28, 0]}>
-              <cylinderGeometry args={[0.006, 0.006, 0.36, 5]} />
-              <meshStandardMaterial color="#e8bc4a" metalness={0.65} roughness={0.3} />
+              <cylinderGeometry args={[0.006, 0.006, 0.36, 6]} />
+              <meshStandardMaterial color="#e8bc4a" metalness={0.72} roughness={0.28} />
             </mesh>
           )}
 
           {modelContent}
 
-          {/* Subtle golden halo ring when selected or hovered */}
+          <mesh visible={false} position={[0, slot.group === 'family' ? 0.65 : 0.14, 0]}>
+            <sphereGeometry args={[isTreeOrnament ? 0.34 : 0.44, 8, 8]} />
+            <meshBasicMaterial />
+          </mesh>
+
           {(isSelected || hovered) && slot.group !== 'wall' && (
             <mesh position={[0, 0.025, 0]} rotation={[-Math.PI / 2, 0, 0]}>
               <ringGeometry args={[0.3, 0.38, 24]} />
@@ -1452,7 +2022,6 @@ export function TetItemMesh({
           )}
         </group>
 
-        {/* Warm cream-and-gold sender name badge */}
         {!previewMode && (
           <Html
             position={[0, badgeY, 0]}
@@ -1462,7 +2031,7 @@ export function TetItemMesh({
             style={{ pointerEvents: 'none' }}
           >
             <div
-              className={`whitespace-nowrap rounded-full border px-2.5 py-0.5 text-[11px] font-semibold shadow-md backdrop-blur-sm transition-transform ${
+              className={`max-w-[92px] truncate whitespace-nowrap rounded-full border px-2 py-0.5 text-[10px] font-semibold shadow-md backdrop-blur-sm transition-transform sm:max-w-none sm:px-2.5 sm:text-[11px] ${
                 isSelected
                   ? 'scale-110 border-amber-400 bg-red-800/95 text-amber-100'
                   : 'border-amber-300/80 bg-[#fff8e7]/92 text-[#6b211a]'

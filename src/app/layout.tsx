@@ -1,5 +1,7 @@
 import type { Metadata, Viewport } from 'next';
 import { Be_Vietnam_Pro, Playfair_Display } from 'next/font/google';
+import { TetMusicProvider } from '@/components/audio/TetMusicProvider';
+import { getPublicAudioTracks } from '@/lib/tet-audio-files';
 import './globals.css';
 
 const beVietnamPro = Be_Vietnam_Pro({
@@ -16,7 +18,17 @@ const playfairDisplay = Playfair_Display({
   display: 'swap',
 });
 
+function resolveMetadataBase(): URL {
+  const raw = process.env.NEXT_PUBLIC_APP_URL?.trim() || 'http://localhost:3000';
+  try {
+    return new URL(raw);
+  } catch {
+    return new URL('http://localhost:3000');
+  }
+}
+
 export const metadata: Metadata = {
+  metadataBase: resolveMetadataBase(),
   title: 'Nhà Tết Sum Vầy — Gửi Lời Chúc Tết 3D Qua Link',
   description:
     'Tạo gian phòng khách Tết 3D ấm áp, chia sẻ link hoặc mã QR cho người thân bạn bè gửi lời chúc kèm đồ Tết, câu đối, mâm ngũ quả và bao lì xì nhân phẩm.',
@@ -33,18 +45,21 @@ export const viewport: Viewport = {
   themeColor: '#1c0d14',
   width: 'device-width',
   initialScale: 1,
+  viewportFit: 'cover',
 };
 
-export default function RootLayout({
+export default async function RootLayout({
   children,
 }: Readonly<{ children: React.ReactNode }>) {
+  const audioTracks = await getPublicAudioTracks();
+
   return (
     <html
       lang="vi"
       className={`${beVietnamPro.variable} ${playfairDisplay.variable} h-full antialiased`}
     >
       <body className="min-h-full font-sans text-[#fdf4e7] selection:bg-[#f5c16c]/30 selection:text-[#fff6e5]">
-        {children}
+        <TetMusicProvider tracks={audioTracks}>{children}</TetMusicProvider>
       </body>
     </html>
   );

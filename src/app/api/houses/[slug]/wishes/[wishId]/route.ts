@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { Types } from 'mongoose';
+import mongoose, { Types } from 'mongoose';
 import { checkIsHouseOwner } from '@/lib/auth';
 import { computeCozyLevel } from '@/lib/dal';
 import { connectDB } from '@/lib/db';
@@ -87,7 +87,7 @@ export async function DELETE(
     }
 
     const decremented = await House.findOneAndUpdate(
-      { _id: house._id, wishCount: { $gt: 0 } },
+      { _id: house._id, wishCount: mongoose.trusted({ $gt: 0 }) },
       { $inc: { wishCount: -1 } },
       { new: true }
     ).lean();

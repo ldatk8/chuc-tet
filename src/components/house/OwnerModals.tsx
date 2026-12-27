@@ -6,8 +6,11 @@ import {
   Copy,
   Download,
   KeyRound,
+  Link2,
   Lock,
+  LogOut,
   Settings,
+  Share2,
   ShieldAlert,
   Sparkles,
   X,
@@ -24,6 +27,34 @@ interface OwnerSecretModalProps {
   onContinue: () => void;
 }
 
+async function copyTextWithFallback(text: string): Promise<boolean> {
+  if (typeof navigator !== 'undefined' && navigator.clipboard?.writeText) {
+    try {
+      await navigator.clipboard.writeText(text);
+      return true;
+    } catch {
+      // Fallback below for WebViews / non-secure contexts
+    }
+  }
+  if (typeof document === 'undefined') {
+    return false;
+  }
+  try {
+    const textarea = document.createElement('textarea');
+    textarea.value = text;
+    textarea.setAttribute('readonly', '');
+    textarea.style.position = 'fixed';
+    textarea.style.left = '-9999px';
+    document.body.appendChild(textarea);
+    textarea.select();
+    const ok = document.execCommand('copy');
+    document.body.removeChild(textarea);
+    return ok;
+  } catch {
+    return false;
+  }
+}
+
 export function OwnerSecretModal({
   open,
   slug,
@@ -33,18 +64,25 @@ export function OwnerSecretModal({
 }: OwnerSecretModalProps) {
   const [copied, setCopied] = useState(false);
   const [downloaded, setDownloaded] = useState(false);
+  const [hasSavedCode, setHasSavedCode] = useState(false);
+  const [copiedLink, setCopiedLink] = useState(false);
+  const [shareFeedback, setShareFeedback] = useState<string | null>(null);
 
   if (!open) {
     return null;
   }
 
+  const shareUrl =
+    typeof window !== 'undefined'
+      ? `${window.location.origin}/nha/${slug}`
+      : `/nha/${slug}`;
+
   async function handleCopy() {
-    try {
-      await navigator.clipboard.writeText(ownerCode);
+    const ok = await copyTextWithFallback(ownerCode);
+    setHasSavedCode(true);
+    if (ok) {
       setCopied(true);
       setTimeout(() => setCopied(false), 2200);
-    } catch {
-      setCopied(false);
     }
   }
 
@@ -53,16 +91,50 @@ export function OwnerSecretModal({
       typeof window !== 'undefined' ? window.location.origin : '';
     downloadOwnerCodeBackup({ slug, houseTitle, ownerCode, origin });
     setDownloaded(true);
+    setHasSavedCode(true);
+  }
+
+  async function handleCopyLink() {
+    setShareFeedback(null);
+    const ok = await copyTextWithFallback(shareUrl);
+    if (ok) {
+      setCopiedLink(true);
+      setShareFeedback('Đã sao chép đường dẫn gian phòng Tết!');
+      setTimeout(() => setCopiedLink(false), 2200);
+    } else {
+      setShareFeedback('Vui lòng nhấn giữ đường dẫn để sao chép nhé.');
+    }
+  }
+
+  async function handleNativeShare() {
+    setShareFeedback(null);
+    if (
+      typeof navigator !== 'undefined' &&
+      typeof navigator.share === 'function'
+    ) {
+      try {
+        await navigator.share({
+          title: houseTitle,
+          text: `Ghé thăm "${houseTitle}" và gửi lời chúc Tết 3D kèm bao lì xì nhân phẩm nhé!`,
+          url: shareUrl,
+        });
+        setShareFeedback('Đã mở hộp chia sẻ thành công!');
+      } catch {
+        // User cancelled native share sheet.
+      }
+    } else {
+      await handleCopyLink();
+    }
   }
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4 backdrop-blur-sm"
+      className="fixed inset-0 z-50 flex items-end justify-center bg-black/70 p-2 backdrop-blur-sm sm:items-center sm:p-4"
       role="dialog"
       aria-modal="true"
       aria-labelledby="owner-secret-title"
     >
-      <div className="tet-glass animate-fade-up relative w-full max-w-md overflow-hidden rounded-3xl p-6 sm:p-7">
+      <div className="tet-glass animate-fade-up relative max-h-[90dvh] w-full max-w-md overflow-y-auto rounded-3xl p-6 sm:p-7">
         <div className="pointer-events-none absolute -top-20 -right-20 h-44 w-44 rounded-full bg-[#f5c16c]/15 blur-3xl" />
 
         <div className="mb-4 flex items-center gap-3">
@@ -97,7 +169,7 @@ export function OwnerSecretModal({
           </p>
         </div>
 
-        <div className="mb-5 grid grid-cols-2 gap-2.5">
+        <div className="mb-4 grid grid-cols-2 gap-2.5">
           <button
             type="button"
             onClick={handleCopy}
@@ -135,22 +207,88 @@ export function OwnerSecretModal({
           </button>
         </div>
 
+        {hasSavedCode && (
+          <div className="animate-fade-up mb-4 rounded-2xl border border-[#ffd98a]/55 bg-gradient-to-br from-[#3b1520]/90 to-[#230c14]/90 p-4">
+            <div className="mb-2.5 flex items-center gap-2">
+              <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[#ffd98a]/20 text-[#ffd98a]">
+                <Link2 className="h-3.5 w-3.5" />
+              </div>
+              <p className="text-xs font-bold text-[#ffd98a] sm:text-sm">
+                Mời bạn bè & người thân chúc Tết ngay!
+              </p>
+            </div>
+
+            <div className="mb-2.5 flex items-center gap-2 rounded-xl border border-[#f5c16c]/30 bg-[#14070c]/90 p-1.5 pl-3">
+              <span className="min-w-0 flex-1 truncate font-mono text-[11px] text-[#f7e7d8] select-all sm:text-xs">
+                {shareUrl}
+              </span>
+              <button
+                type="button"
+                onClick={handleCopyLink}
+                className="tet-btn-gold flex shrink-0 cursor-pointer items-center gap-1 rounded-lg px-3 py-1.5 text-xs font-bold"
+              >
+                {copiedLink ? (
+                  <>
+                    <Check className="h-3.5 w-3.5" />
+                    <span>Đã copy link</span>
+                  </>
+                ) : (
+                  <>
+                    <Copy className="h-3.5 w-3.5" />
+                    <span>Sao chép link</span>
+                  </>
+                )}
+              </button>
+            </div>
+
+            <button
+              type="button"
+              onClick={handleNativeShare}
+              className="flex w-full cursor-pointer items-center justify-center gap-2 rounded-xl border border-[#ffd98a]/45 bg-[#8f1d24]/85 px-4 py-2.5 text-xs font-semibold text-[#fff8eb] transition hover:bg-[#aa232b] sm:text-sm"
+            >
+              <Share2 className="h-4 w-4 text-[#ffd98a]" />
+              <span>Chia sẻ link ngay</span>
+            </button>
+
+            {shareFeedback && (
+              <p
+                role="status"
+                className="mt-2 text-center text-[11px] font-medium text-emerald-300"
+              >
+                {shareFeedback}
+              </p>
+            )}
+          </div>
+        )}
+
         <div className="mb-5 flex items-start gap-2.5 rounded-xl border border-amber-300/30 bg-amber-500/10 p-3 text-xs leading-relaxed text-[#ffe7b8]">
           <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0 text-[#ffd98a]" />
           <span>
+            Hãy lưu lại mã này để vào lại nhà của bạn.
             Vì bảo mật, hệ thống không lưu bản gốc mã này và không thể cấp lại
             nếu bị mất.
           </span>
         </div>
 
-        <button
-          type="button"
-          onClick={onContinue}
-          className="tet-btn-primary flex w-full cursor-pointer items-center justify-center gap-2 rounded-2xl px-5 py-3.5 text-sm font-semibold sm:text-base"
-        >
-          <span>Vào Gian Phòng Tết Của Tôi</span>
-          <span aria-hidden="true">→</span>
-        </button>
+        {!hasSavedCode ? (
+          <div className="flex items-center justify-center gap-2 rounded-2xl border border-dashed border-[#f5c16c]/45 bg-[#2a111a]/65 px-4 py-3.5 text-center text-xs font-medium text-[#ffe3a3] sm:text-sm">
+            <Copy className="h-4 w-4 shrink-0 text-[#ffd98a]" />
+            <span>
+              Bấm <strong className="text-[#fff6e5]">Sao chép mã</strong> hoặc{' '}
+              <strong className="text-[#fff6e5]">Tải file .txt</strong> để mở
+              link chia sẻ &amp; vào phòng
+            </span>
+          </div>
+        ) : (
+          <button
+            type="button"
+            onClick={onContinue}
+            className="tet-btn-primary animate-fade-up flex w-full cursor-pointer items-center justify-center gap-2 rounded-2xl px-5 py-3.5 text-sm font-semibold sm:text-base"
+          >
+            <span>Vào Gian Phòng Tết Của Tôi</span>
+            <span aria-hidden="true">→</span>
+          </button>
+        )}
       </div>
     </div>
   );
@@ -239,7 +377,7 @@ export function OwnerLoginModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4 backdrop-blur-sm"
+      className="fixed inset-0 z-50 flex items-end justify-center bg-black/70 p-2 backdrop-blur-sm sm:items-center sm:p-4"
       role="dialog"
       aria-modal="true"
       aria-labelledby="owner-login-title"
@@ -334,6 +472,7 @@ interface OwnerSettingsModalProps {
   house: PublicHouseDTO;
   onClose: () => void;
   onUpdated: (house: PublicHouseDTO) => void;
+  onLoggedOut?: () => Promise<void> | void;
 }
 
 export function OwnerSettingsModal({
@@ -341,6 +480,7 @@ export function OwnerSettingsModal({
   house,
   onClose,
   onUpdated,
+  onLoggedOut,
 }: OwnerSettingsModalProps) {
   if (!open) {
     return null;
@@ -348,10 +488,11 @@ export function OwnerSettingsModal({
 
   return (
     <OwnerSettingsModalBody
-      key={`${house.slug}-${house.title}-${house.theme}-${house.lockUntilGiaoThua}-${house.isAcceptingWishes}`}
+      key={`${house.slug}-${house.title}-${house.theme}-${house.isAcceptingWishes}`}
       house={house}
       onClose={onClose}
       onUpdated={onUpdated}
+      onLoggedOut={onLoggedOut}
     />
   );
 }
@@ -360,18 +501,38 @@ function OwnerSettingsModalBody({
   house,
   onClose,
   onUpdated,
+  onLoggedOut,
 }: Omit<OwnerSettingsModalProps, 'open'>) {
   const [title, setTitle] = useState(house.title);
   const [theme, setTheme] = useState<HouseTheme>(house.theme);
-  const [lockUntilGiaoThua, setLockUntilGiaoThua] = useState(
-    house.lockUntilGiaoThua
-  );
   const [isAcceptingWishes, setIsAcceptingWishes] = useState(
     house.isAcceptingWishes
   );
   const [saving, setSaving] = useState(false);
+  const [loggingOut, setLoggingOut] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [savedNotice, setSavedNotice] = useState(false);
+
+  async function handleLogoutOwner() {
+    setLoggingOut(true);
+    setError(null);
+    try {
+      const response = await fetch(
+        `/api/houses/${encodeURIComponent(house.slug)}/logout`,
+        { method: 'POST' }
+      );
+      if (!response.ok) {
+        setError('Không thể thoát quyền chủ nhà lúc này.');
+        return;
+      }
+      onClose();
+      await onLoggedOut?.();
+    } catch {
+      setError('Không thể kết nối máy chủ lúc này.');
+    } finally {
+      setLoggingOut(false);
+    }
+  }
 
   useEffect(() => {
     function onKeyDown(event: KeyboardEvent) {
@@ -398,7 +559,6 @@ function OwnerSettingsModalBody({
           body: JSON.stringify({
             title: title.trim() || undefined,
             theme,
-            lockUntilGiaoThua,
             isAcceptingWishes,
           }),
         }
@@ -426,14 +586,14 @@ function OwnerSettingsModalBody({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4 backdrop-blur-sm"
+      className="fixed inset-0 z-50 flex items-end justify-center bg-black/70 p-2 backdrop-blur-sm sm:items-center sm:p-4"
       role="dialog"
       aria-modal="true"
       aria-labelledby="owner-settings-title"
       onClick={onClose}
     >
       <div
-        className="tet-glass animate-fade-up relative max-h-[90vh] w-full max-w-lg overflow-y-auto rounded-3xl p-6 sm:p-7"
+        className="tet-glass animate-fade-up relative max-h-[90dvh] w-full max-w-lg overflow-y-auto rounded-3xl p-6 pb-[max(1.5rem,env(safe-area-inset-bottom))] sm:p-7"
         onClick={(event) => event.stopPropagation()}
       >
         <button
@@ -514,23 +674,20 @@ function OwnerSettingsModalBody({
           </div>
 
           <div className="space-y-3 rounded-2xl border border-[#f5c16c]/20 bg-[#1a0a11]/65 p-4">
-            <label className="flex cursor-pointer items-start gap-3">
-              <input
-                type="checkbox"
-                checked={lockUntilGiaoThua}
-                onChange={(event) => setLockUntilGiaoThua(event.target.checked)}
-                className="mt-0.5 h-4 w-4 rounded border-[#f5c16c]/50 accent-[#d62828]"
-              />
+            <div className="flex items-start gap-3">
+              <div className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-md border border-[#f5c16c]/45 bg-[#d62828]/25 text-[#ffd98a]">
+                <Lock className="h-3 w-3" />
+              </div>
               <span>
                 <span className="block text-sm font-medium text-[#fff6e5]">
-                  Khóa lời chúc đến Giao thừa Đinh Mùi (06/02/2027)
+                  Mặc định mở lúc Giao thừa Đinh Mùi (06/02/2027)
                 </span>
                 <span className="block text-xs text-[#cbb0b6]">
-                  Khách vẫn gửi được lời chúc và nhận lì xì, nội dung sẽ mở lúc
+                  Tất cả lời chúc luôn được giữ bí mật và tự động mở vào đúng
                   00:00 mùng 1 Tết.
                 </span>
               </span>
-            </label>
+            </div>
 
             <label className="flex cursor-pointer items-start gap-3 border-t border-[#f5c16c]/12 pt-3">
               <input
@@ -583,6 +740,24 @@ function OwnerSettingsModalBody({
             </button>
           </div>
         </form>
+
+        {onLoggedOut && (
+          <div className="mt-4 border-t border-[#f5c16c]/15 pt-4">
+            <button
+              type="button"
+              disabled={loggingOut}
+              onClick={handleLogoutOwner}
+              className="flex w-full cursor-pointer items-center justify-center gap-2 rounded-2xl border border-rose-400/30 bg-rose-950/35 px-4 py-2.5 text-xs font-medium text-rose-100 transition hover:border-rose-300/60 hover:bg-rose-950/55 disabled:opacity-55"
+            >
+              <LogOut className="h-3.5 w-3.5" />
+              <span>
+                {loggingOut
+                  ? 'Đang thoát...'
+                  : 'Thoát quyền chủ nhà (xem như khách)'}
+              </span>
+            </button>
+          </div>
+        )}
       </div>
     </div>
   );

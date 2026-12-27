@@ -120,14 +120,14 @@ function ReadWishModalBody({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4 backdrop-blur-sm"
+      className="fixed inset-0 z-50 flex items-end justify-center bg-black/70 p-2 backdrop-blur-sm sm:items-center sm:p-4"
       role="dialog"
       aria-modal="true"
       aria-labelledby="read-wish-title"
       onClick={onClose}
     >
       <div
-        className={`animate-fade-up relative max-h-[90vh] w-full max-w-md overflow-y-auto rounded-3xl border-2 p-6 shadow-[0_24px_70px_rgba(0,0,0,0.55)] sm:p-7 ${templateMeta.cardClass}`}
+        className={`animate-fade-up relative max-h-[90dvh] w-full max-w-md overflow-y-auto rounded-3xl border-2 p-6 pb-[max(1.5rem,env(safe-area-inset-bottom))] shadow-[0_24px_70px_rgba(0,0,0,0.55)] sm:p-7 ${templateMeta.cardClass}`}
         onClick={(event) => event.stopPropagation()}
       >
         <button

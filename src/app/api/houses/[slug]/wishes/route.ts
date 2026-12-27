@@ -1,11 +1,13 @@
 import { NextResponse } from 'next/server';
+import { checkIsHouseOwner } from '@/lib/auth';
 import { computeCozyLevel, serializeWishForViewer } from '@/lib/dal';
 import { connectDB } from '@/lib/db';
 import { invalidateHouseCache } from '@/lib/house-cache';
 import { drawFunLuckyMoney } from '@/lib/lucky-money';
 import { enforceRateLimit } from '@/lib/rate-limit';
-import { allocateWishSlots } from '@/lib/room-slots';
+import { allocateWishSlots, getTakenFixedItems } from '@/lib/room-slots';
 import { verifyCsrfOrigin } from '@/lib/security';
+import { TET_ITEM_MAP } from '@/lib/tet-items';
 import { createWishSchema } from '@/lib/validators';
 import { House } from '@/models/House';
 import { Wish } from '@/models/Wish';
@@ -92,6 +94,20 @@ export async function POST(
       );
     }
 
+    const isOwner = await checkIsHouseOwner({
+      slug: house.slug,
+      ownerGoogleSub: house.ownerGoogleSub,
+    });
+    if (isOwner) {
+      return NextResponse.json(
+        {
+          error:
+            'Bạn đang ở chế độ chủ nhà nên không thể tự gửi lời chúc cho phòng của mình. Hãy chia sẻ link để mọi người cùng chúc Tết nhé!',
+        },
+        { status: 403 }
+      );
+    }
+
     if (!house.isAcceptingWishes) {
       return NextResponse.json(
         { error: 'Gia chủ hiện đã tạm đóng sổ nhận lời chúc.' },
@@ -104,6 +120,21 @@ export async function POST(
       const existingWishes = await Wish.find({ houseId: house._id })
         .select({ placements: 1, _id: 0 })
         .lean();
+
+      const takenFixed = getTakenFixedItems(existingWishes);
+      const conflictItem = parsed.data.itemTypes.find(
+        (id) => TET_ITEM_MAP[id]?.isFixedUnique && takenFixed.has(id)
+      );
+      if (conflictItem) {
+        return NextResponse.json(
+          {
+            error: `Món "${TET_ITEM_MAP[conflictItem].name}" đã có người đặt trong gian phòng rồi. Hãy chọn món khác hoặc treo lì xì lên cây đào/mai nhé!`,
+            code: 'FIXED_ITEM_TAKEN',
+            takenFixedItems: Array.from(takenFixed),
+          },
+          { status: 409 }
+        );
+      }
 
       const occupied = existingWishes.flatMap((wish) =>
         wish.placements.map((placement) => ({
@@ -157,7 +188,7 @@ export async function POST(
 
     const wishDto = serializeWishForViewer(createdWish, {
       isOwner: false,
-      lockUntilGiaoThua: house.lockUntilGiaoThua,
+      lockUntilGiaoThua: true,
       unlockAt: new Date(house.unlockAt),
     });
 

@@ -18,12 +18,24 @@ import {
 import { drawFunLuckyMoney } from '@/lib/lucky-money';
 import {
   ROOM_SLOTS,
+  TREE_CENTER_X,
+  TREE_CENTER_Z,
+  TREE_MAX_Y,
+  TREE_MIN_Y,
   allocateWishSlot,
   allocateWishSlots,
   computeTotalPages,
+  getTakenFixedItems,
   type OccupiedSlotRef,
 } from '@/lib/room-slots';
-import type { TetItemId } from '@/lib/tet-items';
+import { TET_LOADING_BLESSINGS } from '@/lib/tet-blessings';
+import {
+  DEFAULT_TET_VOLUME,
+  FALLBACK_TET_AUDIO_TRACKS,
+  formatTrackMetaFromFilename,
+  pickRandomTrackIndex,
+} from '@/lib/tet-audio';
+import { TET_ITEMS, type TetItemId } from '@/lib/tet-items';
 
 const UNLOCK_AT = new Date('2027-02-06T00:00:00+07:00');
 const BEFORE_UNLOCK = new Date('2027-02-05T23:59:59+07:00');
@@ -166,6 +178,7 @@ describe('serializeHouseForViewer', () => {
       wishCount: 10,
       createdAt: new Date('2027-01-15T00:00:00Z'),
       ownerCodeHash: 'secret-hash',
+      ownerCodeLookup: 'secret-lookup',
       ownerGoogleSub: 'google-sub-123',
       ownerEmail: 'lan@example.com',
     };
@@ -179,8 +192,64 @@ describe('serializeHouseForViewer', () => {
     expect(dto.cozyLevel).toBe(2);
     expect(dto.totalPages).toBe(2);
     expect('ownerCodeHash' in dto).toBe(false);
+    expect('ownerCodeLookup' in dto).toBe(false);
     expect('ownerGoogleSub' in dto).toBe(false);
     expect('ownerEmail' in dto).toBe(false);
+  });
+
+  it('always enforces lockUntilGiaoThua: true even for legacy houses stored as false', () => {
+    const legacyHouse = {
+      slug: 'legacy1234',
+      ownerName: 'Minh',
+      title: 'Nhà Tết cũ',
+      theme: 'nam' as const,
+      lockUntilGiaoThua: false,
+      unlockAt: UNLOCK_AT,
+      isAcceptingWishes: true,
+      wishCount: 2,
+      createdAt: new Date('2027-01-10T00:00:00Z'),
+    };
+
+    const dto = serializeHouseForViewer(legacyHouse, {
+      isOwner: true,
+      totalPages: 1,
+      googleAuthEnabled: false,
+    });
+
+    expect(dto.lockUntilGiaoThua).toBe(true);
+  });
+});
+
+describe('tet-blessings and tet-audio helpers', () => {
+  it('includes all newly requested Tết wishes verbatim', () => {
+    const texts = new Set(TET_LOADING_BLESSINGS.map((b) => b.text));
+    const required = [
+      'Năm mới chúc bạn mạnh khỏe, làm đâu thắng đó, đi đâu cũng gặp quý nhân.',
+      'Xuân về chúc gia đình đủ đầy: sức khỏe đủ dư, tiền tài đủ tiêu, niềm vui đủ lớn.',
+      'Chúc năm 2027 ít deadline, tăng lương đều đều, ngủ đủ giấc và ví lúc nào cũng rủng rỉnh.',
+      'Vạn sự hanh thông – Tâm an trí sáng.',
+      'Công thành danh toại – Gia đạo an yên.',
+      'Chúc cả năm "trộm vía" mọi đường: tình duyên hanh thông, tài lộc thênh thang, kẹt xe né bạn ra.',
+      'Chúc bạn 2027 dám làm điều từng chần chừ và gặp được người khiến bạn mỉm cười thật lâu.',
+    ];
+    for (const wish of required) {
+      expect(texts.has(wish)).toBe(true);
+    }
+  });
+
+  it('formats audio metadata with encoded public/audio URLs and soft default volume', () => {
+    expect(DEFAULT_TET_VOLUME).toBeGreaterThan(0);
+    expect(DEFAULT_TET_VOLUME).toBeLessThanOrEqual(0.3);
+    expect(FALLBACK_TET_AUDIO_TRACKS.length).toBeGreaterThanOrEqual(3);
+    for (const track of FALLBACK_TET_AUDIO_TRACKS) {
+      expect(track.src.startsWith('/audio/')).toBe(true);
+      expect(track.src).not.toContain(' ');
+    }
+    const custom = formatTrackMetaFromFilename('Xuân Mới An Khang - YouTube.mp3');
+    expect(custom.title).toBe('Xuân Mới An Khang');
+    expect(custom.src).toBe('/audio/Xu%C3%A2n%20M%E1%BB%9Bi%20An%20Khang%20-%20YouTube.mp3');
+    expect(pickRandomTrackIndex(3, 1)).not.toBe(1);
+    expect(pickRandomTrackIndex(1, 0)).toBe(0);
   });
 });
 
@@ -207,17 +276,17 @@ describe('ROOM_SLOTS, allocateWishSlot, allocateWishSlots & computeTotalPages', 
     for (const slot of treeSlots) {
       expect(slot.index).toBeGreaterThanOrEqual(INTERIOR_SLOTS_COUNT);
       expect(slot.index).toBeLessThan(SLOTS_PER_PAGE);
-      expect(slot.position[1]).toBeGreaterThanOrEqual(1.55);
-      expect(slot.position[1]).toBeLessThanOrEqual(3.75);
-      const dx = slot.position[0] - -2.95;
-      const dz = slot.position[2] - -2.85;
+      expect(slot.position[1]).toBeGreaterThanOrEqual(TREE_MIN_Y);
+      expect(slot.position[1]).toBeLessThanOrEqual(TREE_MAX_Y);
+      const dx = slot.position[0] - TREE_CENTER_X;
+      const dz = slot.position[2] - TREE_CENTER_Z;
       const radius = Math.hypot(dx, dz);
-      expect(radius).toBeGreaterThanOrEqual(1.14);
-      expect(radius).toBeLessThanOrEqual(1.66);
+      expect(radius).toBeGreaterThanOrEqual(0.94);
+      expect(radius).toBeLessThanOrEqual(1.45);
     }
   });
 
-  it('allocates multi-item wish [mam-ngu-qua-bac, ong-ba-quay-quan] onto shelf and family without colliding', () => {
+  it('allocates multi-item wish [mam-ngu-qua-bac, ong-ba-quay-quan] onto their curated fixed slots', () => {
     const placements = allocateWishSlots(
       ['mam-ngu-qua-bac', 'ong-ba-quay-quan'],
       []
@@ -227,7 +296,7 @@ describe('ROOM_SLOTS, allocateWishSlot, allocateWishSlots & computeTotalPages', 
       {
         itemType: 'mam-ngu-qua-bac',
         pageIndex: 0,
-        slotIndex: 10,
+        slotIndex: 12,
         isTreeOrnament: false,
       },
       {
@@ -239,109 +308,82 @@ describe('ROOM_SLOTS, allocateWishSlot, allocateWishSlots & computeTotalPages', 
     ]);
   });
 
-  it('places 6 banh-chung on table slots (4..9) then overflows onto tree (20..35)', () => {
+  it('places all 17 fixed interior decorations on unique Page 0 slots without overflowing onto the tree', () => {
+    const fixedItems = TET_ITEMS.filter((item) => item.isFixedUnique);
+    expect(fixedItems).toHaveLength(17);
+
     const occupied: OccupiedSlotRef[] = [];
+    const placements = allocateWishSlots(
+      fixedItems.map((item) => item.id),
+      occupied
+    );
 
-    for (let expected = 4; expected <= 9; expected += 1) {
-      const slot = allocateWishSlot('banh-chung', occupied);
-      expect(slot).toEqual({
-        pageIndex: 0,
-        slotIndex: expected,
-        isTreeOrnament: false,
-      });
-      occupied.push({ pageIndex: slot.pageIndex, slotIndex: slot.slotIndex });
+    const usedSlots = new Set<number>();
+    for (let i = 0; i < fixedItems.length; i += 1) {
+      const item = fixedItems[i];
+      const placement = placements[i];
+      expect(placement.pageIndex).toBe(0);
+      expect(placement.slotIndex).toBe(item.fixedSlotIndex);
+      expect(placement.isTreeOrnament).toBe(false);
+      expect(usedSlots.has(placement.slotIndex)).toBe(false);
+      usedSlots.add(placement.slotIndex);
     }
-
-    const overflow = allocateWishSlot('banh-chung', occupied);
-    expect(overflow.pageIndex).toBe(0);
-    expect(overflow.slotIndex).toBeGreaterThanOrEqual(20);
-    expect(overflow.slotIndex).toBeLessThanOrEqual(35);
-    expect(overflow.isTreeOrnament).toBe(true);
   });
 
-  it('places 5 cau-doi-do on wall slots (15..19) then overflows onto tree (20..35)', () => {
-    const occupied: OccupiedSlotRef[] = [];
+  it('tracks taken fixed items while keeping tree ornaments repeatable across pages', () => {
+    const taken = getTakenFixedItems([
+      {
+        placements: [
+          { itemType: 'ong-ba-quay-quan' },
+          { itemType: 'mam-ngu-qua-bac' },
+          { itemType: 'bao-li-xi' },
+          { itemType: 'li-xi-vang' },
+          { itemType: 'long-den-hoi-an' },
+        ],
+      },
+    ]);
 
-    for (let expected = 15; expected <= 19; expected += 1) {
-      const slot = allocateWishSlot('cau-doi-do', occupied);
-      expect(slot).toEqual({
-        pageIndex: 0,
-        slotIndex: expected,
-        isTreeOrnament: false,
-      });
-      occupied.push({ pageIndex: slot.pageIndex, slotIndex: slot.slotIndex });
-    }
-
-    const overflow = allocateWishSlot('cau-doi-do', occupied);
-    expect(overflow.pageIndex).toBe(0);
-    expect(overflow.slotIndex).toBeGreaterThanOrEqual(20);
-    expect(overflow.slotIndex).toBeLessThanOrEqual(35);
-    expect(overflow.isTreeOrnament).toBe(true);
-  });
-
-  it('fits ~20 wishers (36 items) cleanly on page 0 and rolls over to page 1 only when page 0 is full', () => {
-    // 18 wishers * 2 items = 36 items matching the exact room capacity across all 5 groups
-    const wisherItemPairs: Array<[TetItemId, TetItemId]> = [
-      ['ong-ba-quay-quan', 'banh-chung'],
-      ['bo-me-don-xuan', 'banh-tet'],
-      ['em-be-ao-dai', 'bo-am-tra'],
-      ['ong-ba-quay-quan', 'dua-hau-do'],
-      ['mam-ngu-qua-bac', 'hop-mut-tet'],
-      ['mam-ngu-qua-nam', 'banh-chung'],
-      ['binh-hoa-loc', 'cau-doi-do'],
-      ['thoi-vang-tai-loc', 'long-den-tron'],
-      ['meo-than-tai', 'day-phao-tet'],
-      ['quat-giay-do', 'cau-doi-do'],
-      ['bao-li-xi', 'li-xi-vang'],
-      ['long-den-hoi-an', 'bao-li-xi'],
-      ['li-xi-vang', 'long-den-hoi-an'],
-      ['bao-li-xi', 'li-xi-vang'],
-      ['long-den-hoi-an', 'bao-li-xi'],
-      ['li-xi-vang', 'long-den-hoi-an'],
-      ['bao-li-xi', 'li-xi-vang'],
-      ['long-den-hoi-an', 'bao-li-xi'],
-    ];
+    expect(taken.has('ong-ba-quay-quan')).toBe(true);
+    expect(taken.has('mam-ngu-qua-bac')).toBe(true);
+    expect(taken.has('bao-li-xi')).toBe(false);
+    expect(taken.has('li-xi-vang')).toBe(false);
+    expect(taken.has('long-den-hoi-an')).toBe(false);
+    expect(taken.size).toBe(2);
 
     const occupied: OccupiedSlotRef[] = [];
     const wishes: Array<{ placements: ReturnType<typeof allocateWishSlots> }> = [];
-    const uniqueSlotKeys = new Set<string>();
 
-    for (const pair of wisherItemPairs) {
-      const placements = allocateWishSlots(pair, occupied);
-      wishes.push({ placements });
-      for (const placement of placements) {
-        expect(placement.pageIndex).toBe(0);
-        const key = `${placement.pageIndex}:${placement.slotIndex}`;
-        expect(uniqueSlotKeys.has(key)).toBe(false);
-        uniqueSlotKeys.add(key);
-        occupied.push({
-          pageIndex: placement.pageIndex,
-          slotIndex: placement.slotIndex,
-        });
-      }
+    // 16 tree ornaments fill page 0 slots 20..35 cleanly
+    for (let i = 0; i < TREE_SLOTS_COUNT; i += 1) {
+      const itemType: TetItemId =
+        i % 3 === 0 ? 'bao-li-xi' : i % 3 === 1 ? 'li-xi-vang' : 'long-den-hoi-an';
+      const slot = allocateWishSlot(itemType, occupied);
+      expect(slot).toEqual({
+        pageIndex: 0,
+        slotIndex: INTERIOR_SLOTS_COUNT + i,
+        isTreeOrnament: true,
+      });
+      occupied.push({ pageIndex: slot.pageIndex, slotIndex: slot.slotIndex });
+      wishes.push({
+        placements: [{ itemType, ...slot }],
+      });
     }
 
-    expect(uniqueSlotKeys.size).toBe(SLOTS_PER_PAGE);
     expect(computeTotalPages(wishes)).toBe(1);
 
-    // 19th wisher must roll over to pageIndex 1
-    const overflowPlacements = allocateWishSlots(
-      ['mam-ngu-qua-bac', 'banh-chung'],
-      occupied
-    );
-    expect(overflowPlacements[0]).toEqual({
-      itemType: 'mam-ngu-qua-bac',
+    // 17th tree ornament rolls cleanly onto page 1 slot 20
+    const page1Tree = allocateWishSlot('bao-li-xi', occupied);
+    expect(page1Tree).toEqual({
       pageIndex: 1,
-      slotIndex: 10,
-      isTreeOrnament: false,
+      slotIndex: INTERIOR_SLOTS_COUNT,
+      isTreeOrnament: true,
     });
-    expect(overflowPlacements[1]).toEqual({
-      itemType: 'banh-chung',
-      pageIndex: 1,
-      slotIndex: 4,
-      isTreeOrnament: false,
-    });
-    expect(computeTotalPages([...wishes, { placements: overflowPlacements }])).toBe(2);
+    expect(
+      computeTotalPages([
+        ...wishes,
+        { placements: [{ itemType: 'bao-li-xi' as const, ...page1Tree }] },
+      ])
+    ).toBe(2);
     expect(computeTotalPages([])).toBe(1);
   });
 });

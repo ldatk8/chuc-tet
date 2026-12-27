@@ -1,6 +1,7 @@
 'use client';
 
-import { useState } from 'react';
+import { useRef, useState } from 'react';
+import Image from 'next/image';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import {
@@ -9,172 +10,16 @@ import {
   Sparkles,
   Wand2,
 } from 'lucide-react';
+import { TetMusicControl } from '@/components/audio/TetMusicControl';
 import { OwnerSecretModal } from '@/components/house/OwnerModals';
-import { extractHouseSlug, THEME_OPTIONS } from '@/components/house/ui-meta';
-import { LivingRoomViewport } from '@/components/room3d/LivingRoomViewport';
+import { THEME_OPTIONS } from '@/components/house/ui-meta';
+import { CuteTetLoader } from '@/components/ui/CuteTetLoader';
 import { MAX_HOUSE_TITLE_LENGTH, MAX_OWNER_NAME_LENGTH } from '@/lib/constants';
-import type { HouseTheme, PublicHouseDTO, PublicWishDTO } from '@/types/house';
+import type { HouseTheme, PublicHouseDTO } from '@/types/house';
 
 interface LandingExperienceProps {
   googleAuthEnabled: boolean;
 }
-
-const PREVIEW_SAMPLE_WISHES: PublicWishDTO[] = [
-  {
-    id: 'sample-1',
-    senderName: 'Con cháu nội ngoại',
-    placements: [
-      { itemType: 'ong-ba-quay-quan', pageIndex: 0, slotIndex: 0, isTreeOrnament: false },
-      { itemType: 'bo-me-don-xuan', pageIndex: 0, slotIndex: 1, isTreeOrnament: false },
-    ],
-    cardTemplate: 'do-truyen-thong',
-    isPublic: true,
-    createdAt: '2026-12-25T05:00:00.000Z',
-    isTimeLocked: false,
-    canRead: true,
-    message: 'Kính chúc ông bà và bố mẹ năm mới dồi dào sức khỏe, bình an sum vầy.',
-  },
-  {
-    id: 'sample-2',
-    senderName: 'Cô Út',
-    placements: [
-      { itemType: 'em-be-ao-dai', pageIndex: 0, slotIndex: 2, isTreeOrnament: false },
-      { itemType: 'banh-chung', pageIndex: 0, slotIndex: 4, isTreeOrnament: false },
-    ],
-    cardTemplate: 'vang-hoang-gia',
-    isPublic: true,
-    createdAt: '2026-12-25T05:01:00.000Z',
-    isTimeLocked: false,
-    canRead: true,
-    message: 'Chúc cả nhà bánh chưng xanh đầy đủ, tiếng cười trẻ thơ rộn ràng!',
-  },
-  {
-    id: 'sample-3',
-    senderName: 'Anh Hải',
-    placements: [
-      { itemType: 'bo-am-tra', pageIndex: 0, slotIndex: 5, isTreeOrnament: false },
-      { itemType: 'banh-tet', pageIndex: 0, slotIndex: 6, isTreeOrnament: false },
-    ],
-    cardTemplate: 'xuan-hoi-hoa',
-    isPublic: true,
-    createdAt: '2026-12-25T05:02:00.000Z',
-    isTimeLocked: false,
-    canRead: true,
-    message: 'Mời cả nhà chén trà nóng đầu xuân, chúc năm mới vạn sự hanh thông.',
-  },
-  {
-    id: 'sample-4',
-    senderName: 'Chị Lan',
-    placements: [
-      { itemType: 'hop-mut-tet', pageIndex: 0, slotIndex: 7, isTreeOrnament: false },
-      { itemType: 'dua-hau-do', pageIndex: 0, slotIndex: 8, isTreeOrnament: false },
-    ],
-    cardTemplate: 'do-truyen-thong',
-    isPublic: true,
-    createdAt: '2026-12-25T05:03:00.000Z',
-    isTimeLocked: false,
-    canRead: true,
-    message: 'Chúc gia đình ngọt ngào như khay mứt Tết và đỏ thắm may mắn!',
-  },
-  {
-    id: 'sample-5',
-    senderName: 'Minh Thư',
-    placements: [
-      { itemType: 'mam-ngu-qua-bac', pageIndex: 0, slotIndex: 10, isTreeOrnament: false },
-      { itemType: 'binh-hoa-loc', pageIndex: 0, slotIndex: 11, isTreeOrnament: false },
-    ],
-    cardTemplate: 'vang-hoang-gia',
-    isPublic: true,
-    createdAt: '2026-12-25T05:04:00.000Z',
-    isTimeLocked: false,
-    canRead: true,
-    message: 'Mâm ngũ quả bưởi đỏ chữ Lộc cầu chúc gia đạo an khang thịnh vượng.',
-  },
-  {
-    id: 'sample-6',
-    senderName: 'Hội bạn đại học',
-    placements: [
-      { itemType: 'thoi-vang-tai-loc', pageIndex: 0, slotIndex: 12, isTreeOrnament: false },
-      { itemType: 'meo-than-tai', pageIndex: 0, slotIndex: 13, isTreeOrnament: false },
-    ],
-    cardTemplate: 'vang-hoang-gia',
-    isPublic: true,
-    createdAt: '2026-12-25T05:05:00.000Z',
-    isTimeLocked: false,
-    canRead: true,
-    message: 'Chúc sự nghiệp phất lên như diều gặp gió, tiền vô như nước!',
-  },
-  {
-    id: 'sample-7',
-    senderName: 'Bác Ba',
-    placements: [
-      { itemType: 'cau-doi-do', pageIndex: 0, slotIndex: 15, isTreeOrnament: false },
-      { itemType: 'long-den-tron', pageIndex: 0, slotIndex: 16, isTreeOrnament: false },
-    ],
-    cardTemplate: 'do-truyen-thong',
-    isPublic: true,
-    createdAt: '2026-12-25T05:06:00.000Z',
-    isTimeLocked: false,
-    canRead: true,
-    message: 'Xuân an khang đức tài như ý — Niên thịnh vượng phúc thọ vô biên.',
-  },
-  {
-    id: 'sample-8',
-    senderName: 'Nhóm đồng nghiệp',
-    placements: [
-      { itemType: 'quat-giay-do', pageIndex: 0, slotIndex: 17, isTreeOrnament: false },
-      { itemType: 'day-phao-tet', pageIndex: 0, slotIndex: 18, isTreeOrnament: false },
-    ],
-    cardTemplate: 'xuan-hoi-hoa',
-    isPublic: true,
-    createdAt: '2026-12-25T05:07:00.000Z',
-    isTimeLocked: false,
-    canRead: true,
-    message: 'Rộn ràng pháo nổ mừng năm mới, chúc mọi dự định đều thành công!',
-  },
-  {
-    id: 'sample-9',
-    senderName: 'Em Nam',
-    placements: [
-      { itemType: 'bao-li-xi', pageIndex: 0, slotIndex: 20, isTreeOrnament: true },
-      { itemType: 'li-xi-vang', pageIndex: 0, slotIndex: 21, isTreeOrnament: true },
-    ],
-    cardTemplate: 'do-truyen-thong',
-    isPublic: true,
-    createdAt: '2026-12-25T05:08:00.000Z',
-    isTimeLocked: false,
-    canRead: true,
-    message: 'Gửi bao lì xì treo đầy cành đào, chúc cả năm đỏ son may mắn!',
-  },
-  {
-    id: 'sample-10',
-    senderName: 'Phương Thảo',
-    placements: [
-      { itemType: 'long-den-hoi-an', pageIndex: 0, slotIndex: 22, isTreeOrnament: true },
-      { itemType: 'bao-li-xi', pageIndex: 0, slotIndex: 23, isTreeOrnament: true },
-    ],
-    cardTemplate: 'xuan-hoi-hoa',
-    isPublic: true,
-    createdAt: '2026-12-25T05:09:00.000Z',
-    isTimeLocked: false,
-    canRead: true,
-    message: 'Xuân Đinh Mùi bình yên, lung linh như đèn lồng Hội An đêm giao thừa.',
-  },
-  {
-    id: 'sample-11',
-    senderName: 'Gia đình chú Tuấn',
-    placements: [
-      { itemType: 'li-xi-vang', pageIndex: 0, slotIndex: 24, isTreeOrnament: true },
-      { itemType: 'long-den-hoi-an', pageIndex: 0, slotIndex: 25, isTreeOrnament: true },
-    ],
-    cardTemplate: 'vang-hoang-gia',
-    isPublic: true,
-    createdAt: '2026-12-25T05:10:00.000Z',
-    isTimeLocked: false,
-    canRead: true,
-    message: 'Chúc mừng năm mới vạn sự cát tường, tấn tài tấn lộc!',
-  },
-];
 
 interface FloatingPetal {
   id: number;
@@ -203,31 +48,24 @@ export function LandingExperience({
 }: LandingExperienceProps) {
   const router = useRouter();
 
-  // Preview theme
-  const [previewTheme, setPreviewTheme] = useState<HouseTheme>('bac');
-
   // Create house form state
   const [ownerName, setOwnerName] = useState('');
   const [title, setTitle] = useState('');
   const [theme, setTheme] = useState<HouseTheme>('bac');
-  const [lockUntilGiaoThua, setLockUntilGiaoThua] = useState(false);
+
   const [creating, setCreating] = useState(false);
   const [createError, setCreateError] = useState<string | null>(null);
 
   // One-time owner secret modal state
   const [createdHouse, setCreatedHouse] = useState<PublicHouseDTO | null>(null);
   const [createdOwnerCode, setCreatedOwnerCode] = useState<string | null>(null);
+  const [navigatingToRoom, setNavigatingToRoom] = useState(false);
 
   // Return to my house by code
-  const [returnSlugInput, setReturnSlugInput] = useState('');
+  const returnCodeInputRef = useRef<HTMLInputElement | null>(null);
   const [returnCode, setReturnCode] = useState('');
   const [returning, setReturning] = useState(false);
   const [returnError, setReturnError] = useState<string | null>(null);
-
-  function handleSelectPreviewTheme(next: HouseTheme) {
-    setPreviewTheme(next);
-    setTheme(next);
-  }
 
   async function handleCreateHouse(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -248,7 +86,7 @@ export function LandingExperience({
           ownerName: cleanedOwner,
           title: title.trim() || undefined,
           theme,
-          lockUntilGiaoThua,
+          lockUntilGiaoThua: true,
         }),
       });
 
@@ -278,45 +116,39 @@ export function LandingExperience({
     event.preventDefault();
     setReturnError(null);
 
-    const slug = extractHouseSlug(returnSlugInput);
-    if (!slug) {
-      setReturnError(
-        'Vui lòng dán đúng link phòng (ví dụ .../nha/abc1234567) hoặc mã nhà.'
-      );
-      return;
-    }
-
     const code = returnCode.trim();
-    if (code.length < 8) {
+    const compactCode = code.replace(/[^A-Za-z0-9]/g, '');
+    if (code.length < 8 || compactCode.length < 8) {
       setReturnError('Vui lòng nhập đầy đủ mã chủ nhà (TET-XXXX-XXXX-XXXX).');
+      returnCodeInputRef.current?.focus();
       return;
     }
 
     setReturning(true);
     try {
-      const response = await fetch(
-        `/api/houses/${encodeURIComponent(slug)}/verify-code`,
-        {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ ownerCode: code }),
-        }
-      );
+      const response = await fetch('/api/houses/verify-code', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ ownerCode: code }),
+      });
 
       const data = (await response.json()) as {
         ok?: boolean;
         isOwner?: boolean;
+        slug?: string;
         error?: string;
       };
 
-      if (!response.ok || !data.isOwner) {
+      if (!response.ok || !data.isOwner || !data.slug) {
         setReturnError(
           data.error ?? 'Mã chủ nhà không chính xác hoặc không tìm thấy nhà.'
         );
+        returnCodeInputRef.current?.focus();
         return;
       }
 
-      router.push(`/nha/${slug}`);
+      setNavigatingToRoom(true);
+      router.push(`/nha/${data.slug}`);
     } catch {
       setReturnError('Không thể kết nối máy chủ lúc này. Vui lòng thử lại.');
     } finally {
@@ -359,22 +191,25 @@ export function LandingExperience({
           </div>
           <div>
             <p className="font-serif text-lg font-bold leading-none text-[#ffd98a]">
-              Nhà Tết Sum Vầy
+              Tết sum vầy
             </p>
             <p className="mt-0.5 text-[11px] text-[#d8bfc4]">
-              Xuân Đinh Mùi 2027 • 3D Interactive
+              Xuân Đinh Mùi 2027
             </p>
           </div>
         </div>
 
-        <a
-          href="#vao-lai-nha"
-          className="inline-flex items-center gap-1.5 rounded-full border border-[#f5c16c]/30 bg-[#2a111a]/75 px-3.5 py-2 text-xs font-medium text-[#ffe3a3] backdrop-blur-md transition hover:border-[#f5c16c]/65"
-        >
-          <KeyRound className="h-3.5 w-3.5" />
-          <span className="hidden sm:inline">Vào lại nhà của tôi</span>
-          <span className="sm:hidden">Mã chủ nhà</span>
-        </a>
+        <div className="flex items-center gap-2">
+          <TetMusicControl />
+          <a
+            href="#vao-lai-nha"
+            className="inline-flex items-center gap-1.5 rounded-full border border-[#f5c16c]/30 bg-[#2a111a]/75 px-3.5 py-2 text-xs font-medium text-[#ffe3a3] backdrop-blur-md transition hover:border-[#f5c16c]/65"
+          >
+            <KeyRound className="h-3.5 w-3.5" />
+            <span className="hidden sm:inline">Vào lại nhà của tôi</span>
+            <span className="sm:hidden">Mã chủ nhà</span>
+          </a>
+        </div>
       </header>
 
       <main className="relative z-10 mx-auto max-w-7xl px-4 pt-4 sm:px-6 lg:px-8 lg:pt-6">
@@ -383,49 +218,71 @@ export function LandingExperience({
           {/* Left column: Headline + Interactive 3D Diorama */}
           <section className="space-y-5 lg:col-span-7">
             <div className="animate-fade-up space-y-3 text-center lg:text-left">
-              <div className="inline-flex items-center gap-2 rounded-full border border-[#f5c16c]/40 bg-[#d62828]/20 px-3.5 py-1 text-xs font-semibold text-[#ffd98a]">
-                <Sparkles className="h-3.5 w-3.5" />
-                <span>Không cần đăng ký • Chia sẻ link & QR ngay</span>
-              </div>
-
+ 
               <h1 className="font-serif text-3xl font-extrabold leading-[1.16] tracking-tight text-[#fff6e5] sm:text-5xl">
                 Dựng <span className="text-[#ffd98a]">Gian Phòng Tết 3D</span>{' '}
                 để nhận lời chúc sum vầy
               </h1>
 
-              <p className="mx-auto max-w-2xl text-sm leading-relaxed text-[#e5cdd2] sm:text-base lg:mx-0">
-                Người thân và bạn bè ghé link sẽ mang theo Ông Bà, Bánh Chưng,
-                Mâm Ngũ Quả, Câu Đối, treo Lì Xì lên cây Đào/Mai và rút bao lì
-                xì nhân phẩm vui vẻ!
-              </p>
+ 
+
+              {/* Mobile quick-jump CTA so phone visitors reach the creation form immediately */}
+              <div className="pt-1 lg:hidden">
+                <a
+                  href="#tao-phong-tet"
+                  className="tet-btn-primary inline-flex items-center gap-2 rounded-full px-5 py-2.5 text-sm font-bold shadow-lg"
+                >
+                  <Sparkles className="h-4 w-4 text-[#ffd98a]" />
+                  <span>Tạo phòng Tết của tôi ngay</span>
+                  <span aria-hidden="true">↓</span>
+                </a>
+              </div>
             </div>
 
-            {/* Live Interactive 3D Diorama Frame */}
+            {/* Static Instant Preview Illustration Frame (0 KB WebGL on landing) */}
             <div className="tet-glass animate-fade-up relative overflow-hidden rounded-[2rem] border-[#f5c16c]/35 p-2 shadow-[0_28px_80px_rgba(0,0,0,0.55)]">
-              <div className="relative h-[360px] w-full overflow-hidden rounded-[1.5rem] bg-[#190b11] sm:h-[430px] lg:h-[480px]">
-                <LivingRoomViewport
-                  theme={previewTheme}
-                  cozyLevel={3}
-                  wishes={PREVIEW_SAMPLE_WISHES}
-                  activePage={0}
-                  previewMode={true}
+              <div className="relative h-[310px] w-full overflow-hidden rounded-[1.5rem] bg-[#190b11] sm:h-[420px] lg:h-[480px]">
+                <Image
+                  src="/preview-room-v2.jpg"
+                  alt="Minh họa gian phòng khách Tết Sum Vầy ấm cúng khi đầy ắp lời chúc"
+                  fill
+                  priority
+                  sizes="(max-width: 1024px) 100vw, 58vw"
+                  className="object-cover object-center transition-all duration-500"
                 />
 
-                {/* Corner live badge */}
-                <div className="pointer-events-none absolute top-3 left-3 inline-flex items-center gap-1.5 rounded-full border border-[#f5c16c]/45 bg-[#1d0b13]/80 px-3 py-1 text-[11px] font-semibold text-[#ffe3a3] backdrop-blur-md">
-                  <span className="h-2 w-2 animate-pulse rounded-full bg-emerald-400" />
-                  <span>Xem trước 3D • Kéo để xoay</span>
-                </div>
+                {/* Subtle theme-aware ambient tint overlay */}
+                <div
+                  aria-hidden="true"
+                  className={`pointer-events-none absolute inset-0 transition-colors duration-300 ${
+                    theme === 'nam'
+                      ? 'bg-amber-400/10 mix-blend-soft-light'
+                      : theme === 'xua'
+                        ? 'bg-orange-500/15 mix-blend-soft-light'
+                        : 'bg-transparent'
+                  }`}
+                />
+
+                {/* Bottom legibility gradient */}
+                <div
+                  aria-hidden="true"
+                  className="pointer-events-none absolute inset-x-0 bottom-0 h-24 bg-gradient-to-t from-[#16080e]/85 via-[#16080e]/30 to-transparent"
+                />
+
+                {/* Corner preview badges */}
+
+
+  
 
                 {/* Theme quick preview pills */}
-                <div className="absolute right-3 bottom-3 left-3 flex flex-wrap items-center justify-center gap-1.5 sm:justify-start">
+                {/* <div className="absolute right-3 bottom-3 left-3 flex flex-wrap items-center justify-center gap-1.5 sm:justify-start">
                   {THEME_OPTIONS.map((opt) => {
-                    const active = previewTheme === opt.id;
+                    const active = theme === opt.id;
                     return (
                       <button
                         key={opt.id}
                         type="button"
-                        onClick={() => handleSelectPreviewTheme(opt.id)}
+                        onClick={() => setTheme(opt.id)}
                         className={`inline-flex cursor-pointer items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-semibold backdrop-blur-md transition ${
                           active
                             ? 'border-[#ffd98a] bg-[#a61921]/90 text-[#fff8eb] shadow-[0_0_18px_rgba(245,193,108,0.3)]'
@@ -437,13 +294,16 @@ export function LandingExperience({
                       </button>
                     );
                   })}
-                </div>
+                </div> */}
               </div>
             </div>
           </section>
 
           {/* Right column: Create House Card + Return By Owner Code */}
-          <section className="space-y-5 lg:col-span-5 lg:pt-8">
+          <section
+            id="tao-phong-tet"
+            className="scroll-mt-4 space-y-5 lg:col-span-5 lg:pt-8"
+          >
             <div className="tet-glass animate-fade-up rounded-3xl p-6 sm:p-7">
               <div className="mb-5 flex items-center gap-3">
                 <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl border border-[#f5c16c]/45 bg-[#d62828]/25 text-[#ffd98a]">
@@ -525,7 +385,7 @@ export function LandingExperience({
                         <button
                           key={opt.id}
                           type="button"
-                          onClick={() => handleSelectPreviewTheme(opt.id)}
+                          onClick={() => setTheme(opt.id)}
                           className={`cursor-pointer rounded-2xl border px-2.5 py-2.5 text-center transition ${
                             active
                               ? 'border-[#f5c16c] bg-[#f5c16c]/18 text-[#fff8eb] shadow-[0_0_18px_rgba(245,193,108,0.2)]'
@@ -544,25 +404,20 @@ export function LandingExperience({
                   </div>
                 </div>
 
-                <label className="flex cursor-pointer items-start gap-3 rounded-2xl border border-[#f5c16c]/20 bg-[#1a0a11]/65 p-3.5 transition hover:border-[#f5c16c]/40">
-                  <input
-                    type="checkbox"
-                    checked={lockUntilGiaoThua}
-                    onChange={(event) =>
-                      setLockUntilGiaoThua(event.target.checked)
-                    }
-                    className="mt-0.5 h-4 w-4 rounded accent-[#d62828]"
-                  />
+                <div className="flex items-start gap-3 rounded-2xl border border-[#f5c16c]/25 bg-[#1a0a11]/65 p-3.5">
+                  <div className="mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-lg border border-[#f5c16c]/40 bg-[#d62828]/25 text-[#ffd98a]">
+                    <Lock className="h-3.5 w-3.5" />
+                  </div>
                   <span>
-                    <span className="flex items-center gap-1.5 text-xs font-semibold text-[#fff6e5] sm:text-sm">
-                      <Lock className="h-3.5 w-3.5 text-[#ffd98a]" />
-                      Chờ đến Giao thừa Tết Đinh Mùi (06/02/2027) mới mở lời chúc
+                    <span className="block text-xs font-semibold text-[#fff6e5] sm:text-sm">
+                      Mặc định chờ đến Giao thừa (06/02/2027) mới mở lời chúc
                     </span>
                     <span className="mt-0.5 block text-[11px] text-[#c7a9b0]">
-                      Bí mật bất ngờ đến đúng 00:00 Mùng 1 Tết!
+                      Tất cả lời chúc sẽ được giữ bí mật bất ngờ đến đúng 00:00
+                      Mùng 1 Tết Đinh Mùi!
                     </span>
                   </span>
-                </label>
+                </div>
 
                 {createError && (
                   <p
@@ -605,29 +460,47 @@ export function LandingExperience({
             >
               <div className="mb-3 flex items-center gap-2">
                 <KeyRound className="h-4 w-4 text-[#ffd98a]" />
-                <h3 className="font-serif text-base font-bold text-[#ffd98a]">
+                <h3
+                  id="return-house-heading"
+                  className="font-serif text-base font-bold text-[#ffd98a]"
+                >
                   Vào lại nhà của tôi bằng Mã chủ nhà
                 </h3>
               </div>
 
-              <form onSubmit={handleReturnToHouse} className="space-y-2.5">
-                <input
-                  type="text"
-                  value={returnSlugInput}
-                  onChange={(event) => setReturnSlugInput(event.target.value)}
-                  placeholder="Dán link phòng (.../nha/abc1234567) hoặc mã nhà"
-                  aria-label="Link hoặc mã gian phòng"
-                  className="w-full rounded-xl border border-[#f5c16c]/25 bg-[#180910]/85 px-3.5 py-2.5 text-xs text-[#fff6e5] placeholder:text-[#a88a91] focus:border-[#f5c16c] focus:outline-none focus:ring-2 focus:ring-[#f5c16c]/20"
-                />
+              <form
+                onSubmit={handleReturnToHouse}
+                aria-labelledby="return-house-heading"
+                noValidate
+                className="space-y-2.5"
+              >
                 <div className="flex gap-2">
+                  <label htmlFor="return-owner-code" className="sr-only">
+                    Mã bí mật chủ nhà
+                  </label>
                   <input
+                    ref={returnCodeInputRef}
+                    id="return-owner-code"
+                    name="ownerCode"
                     type="text"
+                    required
                     autoComplete="off"
+                    autoCorrect="off"
+                    autoCapitalize="characters"
                     spellCheck={false}
+                    enterKeyHint="go"
                     value={returnCode}
-                    onChange={(event) => setReturnCode(event.target.value)}
+                    onChange={(event) => {
+                      setReturnCode(event.target.value);
+                      if (returnError) {
+                        setReturnError(null);
+                      }
+                    }}
                     placeholder="TET-XXXX-XXXX-XXXX"
-                    aria-label="Mã bí mật chủ nhà"
+                    aria-invalid={Boolean(returnError)}
+                    aria-describedby={
+                      returnError ? 'return-owner-code-error' : undefined
+                    }
                     className="min-w-0 flex-1 rounded-xl border border-[#f5c16c]/25 bg-[#180910]/85 px-3.5 py-2.5 font-mono text-xs tracking-wider text-[#fff6e5] placeholder:text-[#a88a91] focus:border-[#f5c16c] focus:outline-none focus:ring-2 focus:ring-[#f5c16c]/20"
                   />
                   <button
@@ -641,6 +514,7 @@ export function LandingExperience({
 
                 {returnError && (
                   <p
+                    id="return-owner-code-error"
                     role="alert"
                     className="rounded-xl border border-rose-400/40 bg-rose-950/60 px-3 py-2 text-xs text-rose-100"
                   >
@@ -654,14 +528,35 @@ export function LandingExperience({
       </main>
 
       {/* One-time owner secret modal right after house creation */}
-      {createdHouse && createdOwnerCode && (
+      {createdHouse && createdOwnerCode && !navigatingToRoom && (
         <OwnerSecretModal
           open={true}
           slug={createdHouse.slug}
           houseTitle={createdHouse.title}
           ownerCode={createdOwnerCode}
-          onContinue={() => router.push(`/nha/${createdHouse.slug}`)}
+          onContinue={() => {
+            setNavigatingToRoom(true);
+            router.push(`/nha/${createdHouse.slug}`);
+          }}
         />
+      )}
+
+      {/* Cute waiting overlay with random Tết wishes while creating or entering room */}
+      {(creating || navigatingToRoom) && (
+        <div
+          role="status"
+          aria-live="polite"
+          className="fixed inset-0 z-[60] flex items-center justify-center bg-[#14070d]/82 p-4 backdrop-blur-md"
+        >
+          <CuteTetLoader
+            title={
+              creating
+                ? 'Đang dựng gian phòng Tết ấm cúng cho bạn...'
+                : 'Đang mở cửa bước vào gian phòng Tết...'
+            }
+            subtitle="Vui lòng chờ chút xíu, hoa đào đang nở và đèn lồng đang thắp sáng..."
+          />
+        </div>
       )}
     </div>
   );

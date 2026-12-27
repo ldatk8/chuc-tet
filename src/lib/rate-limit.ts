@@ -1,4 +1,5 @@
 import crypto from 'node:crypto';
+import mongoose from 'mongoose';
 import { connectDB } from '@/lib/db';
 import { RateLimit } from '@/models/RateLimit';
 
@@ -60,7 +61,7 @@ async function incrementOrResetWindow(
 ): Promise<{ count: number; expiresAt: Date }> {
   // 1) Atomically increment if an active (non-expired) window already exists.
   const incremented = await RateLimit.findOneAndUpdate(
-    { key, expiresAt: { $gt: now } },
+    { key, expiresAt: mongoose.trusted({ $gt: now }) },
     { $inc: { count: 1 } },
     { new: true }
   ).lean();
@@ -77,8 +78,8 @@ async function incrementOrResetWindow(
     {
       key,
       $or: [
-        { expiresAt: { $lte: now } },
-        { expiresAt: { $exists: false } },
+        { expiresAt: mongoose.trusted({ $lte: now }) },
+        { expiresAt: mongoose.trusted({ $exists: false }) },
       ],
     },
     { $set: { count: 1, expiresAt: nextExpiresAt } },

@@ -6,6 +6,7 @@ import { serializeHouseForViewer } from '@/lib/dal';
 import { connectDB } from '@/lib/db';
 import { enforceRateLimit } from '@/lib/rate-limit';
 import {
+  computeOwnerCodeLookup,
   generateOwnerCode,
   grantOwnerCookieForSlug,
   hashOwnerCode,
@@ -121,6 +122,7 @@ export async function POST(req: Request): Promise<NextResponse> {
 
     const ownerCode = generateOwnerCode();
     const ownerCodeHash = hashOwnerCode(ownerCode);
+    const ownerCodeLookup = computeOwnerCodeLookup(ownerCode);
 
     let createdHouse = null;
     for (let attempt = 0; attempt < 3; attempt += 1) {
@@ -134,7 +136,8 @@ export async function POST(req: Request): Promise<NextResponse> {
           ownerGoogleSub,
           ownerEmail,
           ownerCodeHash,
-          lockUntilGiaoThua: parsed.data.lockUntilGiaoThua,
+          ownerCodeLookup,
+          lockUntilGiaoThua: true,
           unlockAt: new Date(DEFAULT_GIAO_THUA_DATE.getTime()),
           isAcceptingWishes: true,
           wishCount: 0,

@@ -3,6 +3,7 @@ import { auth, isGoogleAuthConfigured } from '@/lib/auth';
 import { connectDB } from '@/lib/db';
 import { enforceRateLimit } from '@/lib/rate-limit';
 import {
+  computeOwnerCodeLookup,
   grantOwnerCookieForSlug,
   verifyCsrfOrigin,
   verifyOwnerCode,
@@ -92,6 +93,19 @@ export async function POST(
         { error: 'Mã quản lý không chính xác.' },
         { status: 401 }
       );
+    }
+
+    if (!house.ownerCodeLookup) {
+      const lookup = computeOwnerCodeLookup(parsed.data.ownerCode);
+      if (lookup) {
+        try {
+          await House.findByIdAndUpdate(house._id, {
+            $set: { ownerCodeLookup: lookup },
+          });
+        } catch {
+          // Opportunistic lookup backfill must not block valid code verification.
+        }
+      }
     }
 
     await grantOwnerCookieForSlug(slug);

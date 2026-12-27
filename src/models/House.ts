@@ -10,6 +10,7 @@ export interface IHouse {
   ownerGoogleSub: string | null;
   ownerEmail: string | null;
   ownerCodeHash: string | null;
+  ownerCodeLookup: string | null;
   lockUntilGiaoThua: boolean;
   unlockAt: Date;
   isAcceptingWishes: boolean;
@@ -59,9 +60,14 @@ const HouseSchema = new Schema<IHouse>(
       type: String,
       default: null,
     },
+    ownerCodeLookup: {
+      type: String,
+      default: null,
+      index: true,
+    },
     lockUntilGiaoThua: {
       type: Boolean,
-      default: false,
+      default: true,
     },
     unlockAt: {
       type: Date,
@@ -82,6 +88,11 @@ const HouseSchema = new Schema<IHouse>(
     strict: 'throw',
   }
 );
+
+const existingHouseModel = mongoose.models.House as Model<IHouse> | undefined;
+if (existingHouseModel && !existingHouseModel.schema.path('ownerCodeLookup')) {
+  mongoose.deleteModel('House');
+}
 
 export const House: Model<IHouse> =
   (mongoose.models.House as Model<IHouse> | undefined) ??

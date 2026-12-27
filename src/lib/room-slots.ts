@@ -21,85 +21,80 @@ export interface SlotAllocation {
   isTreeOrnament: boolean;
 }
 
-// Spacious corner isometric living room (~9.6 x 9.6):
-// - Back walls at z = -4.6 and x = -4.6, floor at y = 0
-// - Tea table centered around [0.65, 0, 0.65] (tabletop y = 0.62)
-// - Family seating surrounding the tea table facing inward toward [0.65, 0, 0.65]
-// - Wide sideboard cabinet along right-back wall at z = -3.65, x = 0.25..3.35 (top y = 1.12)
-// - Large Đào / Mai tree in left corner centered at [-2.95, 0, -2.85] (canopy y = 1.55..3.75, radius 1.15..1.65)
+// Compact harmonious Mockup-v2 isometric living room (8.2 x 8.2):
+// - Back walls at z = -4.1 and x = -4.1, floor top at y = 0
+// - Tea table centered at [0.42, 0, 1.18] (tabletop exact y = 0.64)
+// - Family seating: two angled trường kỷ settees (slots 0 & 1) facing viewer/table
+//   + two low cushioned rear spots (slots 2 & 3) so NO chair backs ever block the table
+// - Wide tủ chè sideboard along right-back wall at z = -3.36 (top exact y = 1.08)
+// - Large Đào / Mai tree in front-left corner centered at [-2.68, 0, 2.08]
 
-const TABLE_CENTER_X = 0.65;
-const TABLE_CENTER_Z = 0.65;
+export const TREE_CENTER_X = -2.68;
+export const TREE_CENTER_Z = 2.08;
+export const TREE_MIN_Y = 1.38;
+export const TREE_MAX_Y = 3.52;
+
+const GOLDEN_ANGLE = Math.PI * (3 - Math.sqrt(5));
 
 function round3(value: number): number {
   return Math.round(value * 1000) / 1000;
-}
-
-function yawTowardTable(x: number, z: number): number {
-  return round3(Math.atan2(TABLE_CENTER_X - x, TABLE_CENTER_Z - z));
 }
 
 const FAMILY_SLOTS: readonly RoomSlot[] = [
   {
     index: 0,
     group: 'family',
-    position: [-0.4, 0, 1.85],
-    rotation: [0, yawTowardTable(-0.4, 1.85), 0],
+    position: [-1.22, 0, 0.76],
+    rotation: [0, 0.95, 0],
     scale: 1,
   },
   {
     index: 1,
     group: 'family',
-    position: [1.85, 0, 1.75],
-    rotation: [0, yawTowardTable(1.85, 1.75), 0],
+    position: [1.24, 0, -0.32],
+    rotation: [0, 0.08, 0],
     scale: 1,
   },
   {
     index: 2,
     group: 'family',
-    position: [2.15, 0, -0.35],
-    rotation: [0, yawTowardTable(2.15, -0.35), 0],
+    position: [-0.14, 0, -0.28],
+    rotation: [0, 0.42, 0],
     scale: 1,
   },
   {
     index: 3,
     group: 'family',
-    position: [-0.85, 0, 0.35],
-    rotation: [0, yawTowardTable(-0.85, 0.35), 0],
-    scale: 1,
+    position: [-1.18, 0, -0.95],
+    rotation: [0, 0.68, 0],
+    scale: 0.96,
   },
 ];
 
 const TABLE_SLOTS: readonly RoomSlot[] = [
-  { index: 4, group: 'table', position: [0.05, 0.62, 0.35], rotation: [0, -0.25, 0], scale: 0.92 },
-  { index: 5, group: 'table', position: [0.65, 0.62, 0.32], rotation: [0, 0.08, 0], scale: 0.94 },
-  { index: 6, group: 'table', position: [1.25, 0.62, 0.35], rotation: [0, 0.32, 0], scale: 0.92 },
-  { index: 7, group: 'table', position: [0.08, 0.62, 0.96], rotation: [0, -0.18, 0], scale: 0.9 },
-  { index: 8, group: 'table', position: [0.65, 0.62, 0.98], rotation: [0, 0.14, 0], scale: 0.9 },
-  { index: 9, group: 'table', position: [1.22, 0.62, 0.96], rotation: [0, 0.24, 0], scale: 0.9 },
+  { index: 4, group: 'table', position: [-0.32, 0.64, 0.88], rotation: [0, -0.18, 0], scale: 1.4 },
+  { index: 5, group: 'table', position: [0.42, 0.64, 0.84], rotation: [0, 0.06, 0], scale: 1.44 },
+  { index: 6, group: 'table', position: [1.16, 0.64, 0.88], rotation: [0, 0.2, 0], scale: 1.4 },
+  { index: 7, group: 'table', position: [-0.28, 0.64, 1.48], rotation: [0, -0.14, 0], scale: 1.38 },
+  { index: 8, group: 'table', position: [0.42, 0.64, 1.52], rotation: [0, 0.1, 0], scale: 1.44 },
+  { index: 9, group: 'table', position: [1.14, 0.64, 1.48], rotation: [0, 0.16, 0], scale: 1.4 },
 ];
 
 const SHELF_SLOTS: readonly RoomSlot[] = [
-  { index: 10, group: 'shelf', position: [0.25, 1.12, -3.65], rotation: [0, 0.14, 0], scale: 0.96 },
-  { index: 11, group: 'shelf', position: [1.02, 1.12, -3.68], rotation: [0, -0.06, 0], scale: 0.96 },
-  { index: 12, group: 'shelf', position: [1.8, 1.12, -3.62], rotation: [0, 0.08, 0], scale: 0.98 },
-  { index: 13, group: 'shelf', position: [2.58, 1.12, -3.68], rotation: [0, -0.1, 0], scale: 0.96 },
-  { index: 14, group: 'shelf', position: [3.35, 1.12, -3.64], rotation: [0, -0.18, 0], scale: 0.96 },
+  { index: 10, group: 'shelf', position: [0.42, 1.08, -3.36], rotation: [0, 0.12, 0], scale: 1.38 },
+  { index: 11, group: 'shelf', position: [1.04, 1.08, -3.38], rotation: [0, -0.04, 0], scale: 1.3 },
+  { index: 12, group: 'shelf', position: [1.82, 1.08, -3.32], rotation: [0, 0.04, 0], scale: 1.42 },
+  { index: 13, group: 'shelf', position: [2.56, 1.08, -3.34], rotation: [0, -0.08, 0], scale: 1.32 },
+  { index: 14, group: 'shelf', position: [3.16, 1.08, -3.36], rotation: [0, -0.14, 0], scale: 1.24 },
 ];
 
 const WALL_SLOTS: readonly RoomSlot[] = [
-  { index: 15, group: 'wall', position: [-0.35, 2.55, -4.42], rotation: [0, 0, 0], scale: 1 },
-  { index: 16, group: 'wall', position: [1.8, 2.75, -4.42], rotation: [0, 0, 0], scale: 1 },
-  { index: 17, group: 'wall', position: [3.55, 2.45, -4.42], rotation: [0, 0, 0], scale: 1 },
-  { index: 18, group: 'wall', position: [-4.42, 2.6, -0.35], rotation: [0, Math.PI / 2, 0], scale: 1 },
-  { index: 19, group: 'wall', position: [-4.42, 2.38, 1.65], rotation: [0, Math.PI / 2, 0], scale: 1 },
+  { index: 15, group: 'wall', position: [-3.92, 2.52, -2.55], rotation: [0, Math.PI / 2, 0], scale: 1.58 },
+  { index: 16, group: 'wall', position: [-3.05, 2.52, -3.92], rotation: [0, 0, 0], scale: 1.56 },
+  { index: 17, group: 'wall', position: [-1.85, 2.48, -3.92], rotation: [0, 0, 0], scale: 1.65 },
+  { index: 18, group: 'wall', position: [-0.68, 2.52, -3.92], rotation: [0, 0, 0], scale: 1.56 },
+  { index: 19, group: 'wall', position: [-3.92, 2.58, 0.85], rotation: [0, Math.PI / 2, 0], scale: 1.55 },
 ];
-
-const TREE_CENTER_X = -2.95;
-const TREE_CENTER_Z = -2.85;
-const TREE_MIN_Y = 1.55;
-const TREE_MAX_Y = 3.75;
-const GOLDEN_ANGLE = Math.PI * (3 - Math.sqrt(5));
 
 function buildTreeSlots(): RoomSlot[] {
   const slots: RoomSlot[] = [];
@@ -108,9 +103,9 @@ function buildTreeSlots(): RoomSlot[] {
     const t = i / (TREE_SLOTS_COUNT - 1);
     const y = TREE_MIN_Y + t * (TREE_MAX_Y - TREE_MIN_Y);
 
-    // Fuller canopy in the middle, gently tapering toward lower/upper crown (radius 1.15..1.65)
+    // Fuller canopy in the middle, gently tapering toward lower/upper crown (radius 0.95..1.40)
     const crownProfile = Math.sin(t * Math.PI);
-    const radius = 1.15 + crownProfile * 0.5;
+    const radius = 0.95 + crownProfile * 0.45;
 
     const angle = i * GOLDEN_ANGLE + 0.55;
     const x = TREE_CENTER_X + Math.cos(angle) * radius;
@@ -118,7 +113,7 @@ function buildTreeSlots(): RoomSlot[] {
 
     // Face radially outward from the trunk
     const yaw = Math.atan2(x - TREE_CENTER_X, z - TREE_CENTER_Z);
-    const scale = round3(0.78 - t * 0.08);
+    const scale = round3(1.24 - t * 0.08);
 
     slots.push({
       index: INTERIOR_SLOTS_COUNT + i,
@@ -150,6 +145,25 @@ const SLOT_INDICES_BY_GROUP: Record<SlotGroup, readonly number[]> = {
   tree: TREE_SLOTS.map((slot) => slot.index),
 };
 
+/**
+ * Collects all unique fixed interior room decorations already placed in a house.
+ * Repeatable tree ornaments (`isFixedUnique: false`) are excluded.
+ */
+export function getTakenFixedItems(
+  wishes: readonly { placements: readonly { itemType: TetItemId }[] }[]
+): Set<TetItemId> {
+  const taken = new Set<TetItemId>();
+  for (const wish of wishes) {
+    for (const placement of wish.placements) {
+      const meta = TET_ITEM_MAP[placement.itemType];
+      if (meta?.isFixedUnique) {
+        taken.add(placement.itemType);
+      }
+    }
+  }
+  return taken;
+}
+
 export function allocateWishSlot(
   itemType: TetItemId,
   occupied: readonly OccupiedSlotRef[]
@@ -165,9 +179,52 @@ export function allocateWishSlot(
     pageSet.add(ref.slotIndex);
   }
 
-  const primaryGroup = TET_ITEM_MAP[itemType].primaryGroup;
+  const meta = TET_ITEM_MAP[itemType];
+  const primaryGroup = meta.primaryGroup;
   const primaryIndices = SLOT_INDICES_BY_GROUP[primaryGroup];
   const treeIndices = SLOT_INDICES_BY_GROUP.tree;
+
+  // Fixed interior decorations always stay on Page 0 at their curated canonical slot
+  // and never overflow onto the Peach/Apricot tree.
+  if (meta.isFixedUnique) {
+    const page0Used = occupiedByPage.get(0);
+    if (
+      meta.fixedSlotIndex !== undefined &&
+      (!page0Used || !page0Used.has(meta.fixedSlotIndex))
+    ) {
+      return {
+        pageIndex: 0,
+        slotIndex: meta.fixedSlotIndex,
+        isTreeOrnament: false,
+      };
+    }
+
+    for (const slotIndex of primaryIndices) {
+      if (!page0Used || !page0Used.has(slotIndex)) {
+        return {
+          pageIndex: 0,
+          slotIndex,
+          isTreeOrnament: false,
+        };
+      }
+    }
+
+    // Legacy fallback if every primary slot on page 0 was already occupied before uniqueness enforcement
+    let fallbackPage = 1;
+    while (true) {
+      const used = occupiedByPage.get(fallbackPage);
+      for (const slotIndex of primaryIndices) {
+        if (!used || !used.has(slotIndex)) {
+          return {
+            pageIndex: fallbackPage,
+            slotIndex,
+            isTreeOrnament: false,
+          };
+        }
+      }
+      fallbackPage += 1;
+    }
+  }
 
   let pageIndex = 0;
   while (true) {
@@ -183,7 +240,7 @@ export function allocateWishSlot(
       }
     }
 
-    if (primaryGroup !== 'tree') {
+    if (meta.canOverflowToTree && primaryGroup !== 'tree') {
       for (const slotIndex of treeIndices) {
         if (!used || !used.has(slotIndex)) {
           return {

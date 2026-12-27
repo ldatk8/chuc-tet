@@ -1,219 +1,364 @@
-/**
- * Pure Web Audio API Vietnamese pentatonic spring melody player.
- * Synthesizes a gentle plucked đàn tranh / wind-chime sound on C5-D5-E5-G5-A5-C6.
- * Gracefully no-ops in SSR or environments without Web Audio API support.
+﻿/**
+ * Background music player powered by real audio files in `public/audio/`.
+ * Features:
+ * - Picks a random track from the start (currentTime = 0) on startup
+ * - Plays softly by default (DEFAULT_TET_VOLUME = 0.22)
+ * - Auto-advances to another random track when a song finishes
+ * - Gracefully handles browser autoplay restrictions
  */
 
-const PENTATONIC_NOTES = {
-  G4: 392.0,
-  A4: 440.0,
-  C5: 523.25,
-  D5: 587.33,
-  E5: 659.25,
-  G5: 783.99,
-  A5: 880.0,
-  C6: 1046.5,
-} as const;
+export type TetTrackId = string;
 
-type NoteKey = keyof typeof PENTATONIC_NOTES;
-
-interface MelodyStep {
-  note: NoteKey | null;
-  harmony?: NoteKey;
-  durationMs: number;
-  velocity?: number;
+export interface TetTrackMeta {
+  id: TetTrackId;
+  src: string;
+  filename: string;
+  emoji: string;
+  title: string;
+  subtitle: string;
 }
 
-const SPRING_MELODY: readonly MelodyStep[] = [
-  // Opening gentle greeting phrase
-  { note: 'C5', harmony: 'G4', durationMs: 520, velocity: 0.9 },
-  { note: 'E5', durationMs: 420, velocity: 0.85 },
-  { note: 'G5', durationMs: 580, velocity: 0.95 },
-  { note: 'A5', durationMs: 420, velocity: 0.9 },
-  { note: 'G5', harmony: 'C5', durationMs: 760, velocity: 0.82 },
+export const DEFAULT_TET_VOLUME = 0.22;
 
-  // Rising peach blossom phrase
-  { note: 'E5', durationMs: 420, velocity: 0.8 },
-  { note: 'D5', durationMs: 420, velocity: 0.78 },
-  { note: 'E5', harmony: 'A4', durationMs: 520, velocity: 0.86 },
-  { note: 'G5', durationMs: 420, velocity: 0.88 },
-  { note: 'A5', durationMs: 540, velocity: 0.92 },
-  { note: 'C6', harmony: 'E5', durationMs: 920, velocity: 0.95 },
+const KNOWN_TRACK_META: Record<
+  string,
+  Pick<TetTrackMeta, 'emoji' | 'title' | 'subtitle'>
+> = {
+  'Chuyện Cũ Bỏ Qua Remix (Đại Mèo Remix) - Chuyện Cũ Mình Bỏ Qua Qua Tết Này Cùng Cười Lên Haha Remix.mp3':
+    {
+      emoji: '😄',
+      title: 'Chuyện Cũ Bỏ Qua (Remix)',
+      subtitle: 'Đại Mèo Remix • Cười rộn ràng đón xuân',
+    },
+  'Tết Tết Tết Tết đến rồi... Ngày Tết Quê Em (Orinn Remix) - Trung Đức x Yang Vy - Nhạc Tết Remix 2023 - YouTube.mp3':
+    {
+      emoji: '🎆',
+      title: 'Ngày Tết Quê Em (Remix)',
+      subtitle: 'Trung Đức x Yang Vy • Orinn Remix',
+    },
+  'Tết Đong Đầy REMIX Nhạc Hay. - YouTube.mp3': {
+    emoji: '🌸',
+    title: 'Tết Đong Đầy (Remix)',
+    subtitle: 'Nhạc Tết rộn ràng • Xuân sum vầy',
+  },
+};
 
-  // Shimmering pause & wind-chime reply
-  { note: null, durationMs: 300 },
-  { note: 'A5', durationMs: 440, velocity: 0.85 },
-  { note: 'G5', durationMs: 440, velocity: 0.84 },
-  { note: 'E5', harmony: 'C5', durationMs: 620, velocity: 0.88 },
-  { note: 'D5', durationMs: 440, velocity: 0.76 },
-  { note: 'E5', durationMs: 440, velocity: 0.82 },
-  { note: 'G5', durationMs: 660, velocity: 0.86 },
-
-  // Warm reunion cadence
-  { note: 'D5', harmony: 'G4', durationMs: 480, velocity: 0.8 },
-  { note: 'E5', durationMs: 440, velocity: 0.82 },
-  { note: 'D5', durationMs: 420, velocity: 0.74 },
-  { note: 'C5', harmony: 'G4', durationMs: 980, velocity: 0.88 },
-  { note: null, durationMs: 520 },
-];
-
-type AudioContextConstructor = typeof AudioContext;
-
-function getAudioContextConstructor(): AudioContextConstructor | null {
-  if (typeof window === 'undefined') {
-    return null;
+export function formatTrackMetaFromFilename(filename: string): TetTrackMeta {
+  const known = KNOWN_TRACK_META[filename];
+  const src = `/audio/${encodeURIComponent(filename)}`;
+  if (known) {
+    return {
+      id: filename,
+      src,
+      filename,
+      ...known,
+    };
   }
-  const win = window as Window & {
-    webkitAudioContext?: AudioContextConstructor;
+
+  const cleanedTitle = filename
+    .replace(/\.(mp3|wav|ogg|m4a|webm)$/i, '')
+    .replace(/\s*-\s*YouTube$/i, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+
+  return {
+    id: filename,
+    src,
+    filename,
+    emoji: '🎵',
+    title: cleanedTitle || filename,
+    subtitle: 'Nhạc nền Tết sum vầy',
   };
-  return window.AudioContext ?? win.webkitAudioContext ?? null;
 }
+
+export const FALLBACK_TET_AUDIO_TRACKS: readonly TetTrackMeta[] = Object.keys(
+  KNOWN_TRACK_META
+).map((filename) => formatTrackMetaFromFilename(filename));
+
+export const TET_MUSIC_TRACKS: readonly TetTrackMeta[] =
+  FALLBACK_TET_AUDIO_TRACKS;
+
+export function pickRandomTrackIndex(
+  length: number,
+  excludeIndex?: number
+): number {
+  if (length <= 1) {
+    return 0;
+  }
+  if (
+    typeof excludeIndex === 'number' &&
+    excludeIndex >= 0 &&
+    excludeIndex < length
+  ) {
+    const offset = 1 + Math.floor(Math.random() * (length - 1));
+    return (excludeIndex + offset) % length;
+  }
+  return Math.floor(Math.random() * length);
+}
+
+export interface TetAudioState {
+  trackId: TetTrackId;
+  isPlaying: boolean;
+  volume: number;
+  autoplayBlocked: boolean;
+}
+
+type AudioStateListener = (state: TetAudioState) => void;
 
 export class TetAudioPlayer {
-  private ctx: AudioContext | null = null;
-  private masterGain: GainNode | null = null;
-  private timerId: ReturnType<typeof setTimeout> | null = null;
-  private stepIndex = 0;
+  private audio: HTMLAudioElement | null = null;
+  private tracks: readonly TetTrackMeta[];
+  private currentIndex: number;
+  private volume: number;
   private playing = false;
+  private autoplayBlocked = false;
   private disposed = false;
+  private listeners = new Set<AudioStateListener>();
+
+  constructor(
+    tracks: readonly TetTrackMeta[] = FALLBACK_TET_AUDIO_TRACKS,
+    options?: { initialIndex?: number; initialVolume?: number }
+  ) {
+    this.tracks = tracks.length > 0 ? tracks : FALLBACK_TET_AUDIO_TRACKS;
+    const requestedIndex = options?.initialIndex;
+    this.currentIndex =
+      typeof requestedIndex === 'number' &&
+      requestedIndex >= 0 &&
+      requestedIndex < this.tracks.length
+        ? requestedIndex
+        : pickRandomTrackIndex(this.tracks.length);
+    this.volume = clampVolume(options?.initialVolume ?? DEFAULT_TET_VOLUME);
+  }
+
+  public subscribe(listener: AudioStateListener): () => void {
+    this.listeners.add(listener);
+    return () => {
+      this.listeners.delete(listener);
+    };
+  }
+
+  public getState(): TetAudioState {
+    const track = this.tracks[this.currentIndex] ?? this.tracks[0];
+    return {
+      trackId: track.id,
+      isPlaying: this.playing,
+      volume: this.volume,
+      autoplayBlocked: this.autoplayBlocked,
+    };
+  }
 
   public isPlaying(): boolean {
     return this.playing;
   }
 
-  public start(): void {
-    if (this.disposed || this.playing) {
+  public getTrackId(): TetTrackId {
+    return (this.tracks[this.currentIndex] ?? this.tracks[0]).id;
+  }
+
+  public getVolume(): number {
+    return this.volume;
+  }
+
+  public setTracks(nextTracks: readonly TetTrackMeta[]): void {
+    if (nextTracks.length === 0) {
       return;
     }
+    const currentId = this.getTrackId();
+    this.tracks = nextTracks;
+    const matched = nextTracks.findIndex((t) => t.id === currentId);
+    this.currentIndex = matched >= 0 ? matched : 0;
+    this.emit();
+  }
 
-    const Ctor = getAudioContextConstructor();
-    if (!Ctor) {
+  private ensureAudioElement(): HTMLAudioElement | null {
+    if (this.disposed || typeof Audio === 'undefined') {
+      return null;
+    }
+    if (!this.audio) {
+      const audio = new Audio();
+      audio.preload = 'auto';
+      audio.volume = this.volume;
+      audio.addEventListener('ended', this.handleEnded);
+      audio.addEventListener('play', this.handlePlayEvent);
+      audio.addEventListener('pause', this.handlePauseEvent);
+      audio.addEventListener('error', this.handleError);
+      const initialTrack = this.tracks[this.currentIndex] ?? this.tracks[0];
+      audio.src = initialTrack.src;
+      audio.currentTime = 0;
+      this.audio = audio;
+    }
+    return this.audio;
+  }
+
+  private handleEnded = (): void => {
+    if (this.disposed) {
       return;
     }
+    void this.playNextRandom();
+  };
 
+  private handlePlayEvent = (): void => {
+    if (this.disposed) {
+      return;
+    }
+    this.playing = true;
+    this.autoplayBlocked = false;
+    this.emit();
+  };
+
+  private handlePauseEvent = (): void => {
+    if (this.disposed) {
+      return;
+    }
+    this.playing = false;
+    this.emit();
+  };
+
+  private handleError = (): void => {
+    if (this.disposed) {
+      return;
+    }
+    this.playing = false;
+    this.emit();
+  };
+
+  private emit(): void {
+    const snapshot = this.getState();
+    for (const listener of this.listeners) {
+      listener(snapshot);
+    }
+  }
+
+  private loadTrackByIndex(index: number): HTMLAudioElement | null {
+    const safeIndex =
+      index >= 0 && index < this.tracks.length ? index : 0;
+    this.currentIndex = safeIndex;
+    const audio = this.ensureAudioElement();
+    if (!audio) {
+      return null;
+    }
+    const track = this.tracks[safeIndex];
+    const targetSrc = track.src;
+    if (audio.getAttribute('src') !== targetSrc) {
+      audio.src = targetSrc;
+    }
     try {
-      if (!this.ctx) {
-        const ctx = new Ctor();
-        const master = ctx.createGain();
-        master.gain.value = 0.14;
-        master.connect(ctx.destination);
-        this.ctx = ctx;
-        this.masterGain = master;
-      }
-
-      if (this.ctx.state === 'suspended') {
-        void this.ctx.resume().catch(() => {
-          // Ignore autoplay restriction errors silently.
-        });
-      }
-
-      this.playing = true;
-      this.scheduleNext();
+      audio.currentTime = 0;
     } catch {
+      // Audio metadata may not be loaded yet; browsers start from 0 automatically.
+    }
+    audio.volume = this.volume;
+    return audio;
+  }
+
+  public async start(fromBeginning = false): Promise<boolean> {
+    if (this.disposed) {
+      return false;
+    }
+    const audio = this.ensureAudioElement();
+    if (!audio) {
+      return false;
+    }
+    audio.volume = this.volume;
+    if (fromBeginning) {
+      try {
+        audio.currentTime = 0;
+      } catch {
+        // Ignore if not seekable yet.
+      }
+    }
+    try {
+      await audio.play();
+      this.playing = true;
+      this.autoplayBlocked = false;
+      this.emit();
+      return true;
+    } catch (error) {
+      const name =
+        error instanceof DOMException || error instanceof Error
+          ? error.name
+          : '';
+      if (name === 'NotAllowedError') {
+        this.autoplayBlocked = true;
+      }
       this.playing = false;
+      this.emit();
+      return false;
     }
   }
 
   public stop(): void {
-    this.playing = false;
-    if (this.timerId !== null) {
-      clearTimeout(this.timerId);
-      this.timerId = null;
+    if (this.audio) {
+      this.audio.pause();
     }
+    this.playing = false;
+    this.autoplayBlocked = false;
+    this.emit();
   }
 
-  public toggle(): boolean {
+  public async toggle(): Promise<boolean> {
     if (this.playing) {
       this.stop();
       return false;
     }
-    this.start();
+    return this.start(false);
+  }
+
+  public async selectTrack(
+    nextTrackId: TetTrackId,
+    autoStart = true
+  ): Promise<boolean> {
+    const nextIndex = this.tracks.findIndex((t) => t.id === nextTrackId);
+    if (nextIndex < 0) {
+      return this.playing;
+    }
+    this.loadTrackByIndex(nextIndex);
+    this.emit();
+    if (autoStart) {
+      return this.start(true);
+    }
     return this.playing;
+  }
+
+  public async playNextRandom(): Promise<boolean> {
+    const nextIndex = pickRandomTrackIndex(
+      this.tracks.length,
+      this.currentIndex
+    );
+    this.loadTrackByIndex(nextIndex);
+    this.emit();
+    return this.start(true);
+  }
+
+  public setVolume(nextVolume: number): void {
+    this.volume = clampVolume(nextVolume);
+    if (this.audio) {
+      this.audio.volume = this.volume;
+    }
+    this.emit();
   }
 
   public dispose(): void {
     this.disposed = true;
-    this.stop();
-    if (this.ctx) {
-      const ctx = this.ctx;
-      this.ctx = null;
-      this.masterGain = null;
-      void ctx.close().catch(() => {
-        // Ignore close errors.
-      });
+    this.listeners.clear();
+    if (this.audio) {
+      const audio = this.audio;
+      this.audio = null;
+      audio.removeEventListener('ended', this.handleEnded);
+      audio.removeEventListener('play', this.handlePlayEvent);
+      audio.removeEventListener('pause', this.handlePauseEvent);
+      audio.removeEventListener('error', this.handleError);
+      audio.pause();
+      audio.removeAttribute('src');
+      audio.load();
     }
+    this.playing = false;
   }
+}
 
-  private scheduleNext(): void {
-    if (!this.playing || this.disposed) {
-      return;
-    }
-
-    const step = SPRING_MELODY[this.stepIndex % SPRING_MELODY.length];
-    this.stepIndex = (this.stepIndex + 1) % SPRING_MELODY.length;
-
-    if (step.note) {
-      this.pluckNote(PENTATONIC_NOTES[step.note], step.velocity ?? 0.85, 2.35);
-    }
-    if (step.harmony) {
-      this.pluckNote(
-        PENTATONIC_NOTES[step.harmony],
-        (step.velocity ?? 0.85) * 0.42,
-        2.85
-      );
-    }
-
-    this.timerId = setTimeout(() => {
-      this.scheduleNext();
-    }, step.durationMs);
+function clampVolume(value: number): number {
+  if (!Number.isFinite(value)) {
+    return DEFAULT_TET_VOLUME;
   }
-
-  private pluckNote(freq: number, velocity: number, decaySec: number): void {
-    const ctx = this.ctx;
-    const master = this.masterGain;
-    if (!ctx || !master || ctx.state !== 'running') {
-      return;
-    }
-
-    const now = ctx.currentTime;
-
-    // Fundamental plucked silk string tone
-    const osc = ctx.createOscillator();
-    osc.type = 'triangle';
-    osc.frequency.setValueAtTime(freq, now);
-    // Subtle đàn tranh micro-vibrato settle
-    osc.frequency.exponentialRampToValueAtTime(freq * 1.003, now + 0.08);
-    osc.frequency.exponentialRampToValueAtTime(freq, now + 0.28);
-
-    // Delicate wind-chime harmonic shimmer
-    const overtone = ctx.createOscillator();
-    overtone.type = 'sine';
-    overtone.frequency.setValueAtTime(freq * 2, now);
-
-    const filter = ctx.createBiquadFilter();
-    filter.type = 'lowpass';
-    filter.frequency.setValueAtTime(2800, now);
-    filter.frequency.exponentialRampToValueAtTime(680, now + decaySec);
-
-    const env = ctx.createGain();
-    env.gain.setValueAtTime(0.0001, now);
-    env.gain.linearRampToValueAtTime(0.5 * velocity, now + 0.018);
-    env.gain.exponentialRampToValueAtTime(0.0008, now + decaySec);
-
-    const overtoneEnv = ctx.createGain();
-    overtoneEnv.gain.setValueAtTime(0.0001, now);
-    overtoneEnv.gain.linearRampToValueAtTime(0.14 * velocity, now + 0.01);
-    overtoneEnv.gain.exponentialRampToValueAtTime(0.0006, now + decaySec * 0.55);
-
-    osc.connect(filter);
-    overtone.connect(overtoneEnv);
-    overtoneEnv.connect(filter);
-    filter.connect(env);
-    env.connect(master);
-
-    osc.start(now);
-    overtone.start(now);
-    osc.stop(now + decaySec + 0.06);
-    overtone.stop(now + decaySec * 0.6 + 0.06);
-  }
+  return Math.max(0, Math.min(1, value));
 }

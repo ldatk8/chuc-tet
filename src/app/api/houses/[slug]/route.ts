@@ -56,7 +56,7 @@ export async function GET(
     const wishDtos = wishes.map((wish) =>
       serializeWishForViewer(wish, {
         isOwner,
-        lockUntilGiaoThua: house.lockUntilGiaoThua,
+        lockUntilGiaoThua: true,
         unlockAt,
         now,
       })
@@ -155,7 +155,7 @@ export async function PATCH(
     }
 
     const updates: Partial<
-      Pick<IHouse, 'title' | 'theme' | 'lockUntilGiaoThua' | 'isAcceptingWishes'>
+      Pick<IHouse, 'title' | 'theme' | 'isAcceptingWishes'>
     > = {};
 
     if (parsed.data.title !== undefined && parsed.data.title.length > 0) {
@@ -163,9 +163,6 @@ export async function PATCH(
     }
     if (parsed.data.theme !== undefined) {
       updates.theme = parsed.data.theme;
-    }
-    if (parsed.data.lockUntilGiaoThua !== undefined) {
-      updates.lockUntilGiaoThua = parsed.data.lockUntilGiaoThua;
     }
     if (parsed.data.isAcceptingWishes !== undefined) {
       updates.isAcceptingWishes = parsed.data.isAcceptingWishes;

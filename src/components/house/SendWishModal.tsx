@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import {
   ArrowLeft,
   ArrowRight,
@@ -18,7 +18,7 @@ import {
   MAX_WISH_MESSAGE_LENGTH,
   MIN_ITEMS_PER_WISH,
 } from '@/lib/constants';
-import { TET_ITEMS, type TetItemId } from '@/lib/tet-items';
+import { TET_ITEM_MAP, TET_ITEMS, type TetItemId } from '@/lib/tet-items';
 import type {
   CardTemplate,
   CozyLevel,
@@ -26,11 +26,13 @@ import type {
   PublicWishDTO,
 } from '@/types/house';
 import { CARD_TEMPLATES, SLOT_GROUP_ORDER } from './ui-meta';
+import { CuteTetLoader } from '@/components/ui/CuteTetLoader';
 
 interface SendWishModalProps {
   open: boolean;
   slug: string;
   houseTitle: string;
+  takenFixedItems: ReadonlySet<TetItemId>;
   onClose: () => void;
   onSuccess: (payload: {
     wish: PublicWishDTO;
@@ -44,6 +46,7 @@ export function SendWishModal({
   open,
   slug,
   houseTitle,
+  takenFixedItems,
   onClose,
   onSuccess,
 }: SendWishModalProps) {
@@ -55,6 +58,7 @@ export function SendWishModal({
     <SendWishModalBody
       slug={slug}
       houseTitle={houseTitle}
+      takenFixedItems={takenFixedItems}
       onClose={onClose}
       onSuccess={onSuccess}
     />
@@ -64,11 +68,13 @@ export function SendWishModal({
 function SendWishModalBody({
   slug,
   houseTitle,
+  takenFixedItems,
   onClose,
   onSuccess,
 }: Omit<SendWishModalProps, 'open'>) {
   const [step, setStep] = useState<1 | 2>(1);
   const [selectedItems, setSelectedItems] = useState<TetItemId[]>([]);
+  const [extraTakenItems, setExtraTakenItems] = useState<TetItemId[]>([]);
   const [cardTemplate, setCardTemplate] =
     useState<CardTemplate>('do-truyen-thong');
   const [senderName, setSenderName] = useState('');
@@ -81,6 +87,14 @@ function SendWishModalBody({
   const [retryStatus, setRetryStatus] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
+  const effectiveTakenItems = useMemo(() => {
+    const merged = new Set<TetItemId>(takenFixedItems);
+    for (const id of extraTakenItems) {
+      merged.add(id);
+    }
+    return merged;
+  }, [takenFixedItems, extraTakenItems]);
+
   useEffect(() => {
     function onKeyDown(event: KeyboardEvent) {
       if (event.key === 'Escape') {
@@ -92,6 +106,10 @@ function SendWishModalBody({
   }, [onClose]);
 
   function toggleItem(itemId: TetItemId) {
+    const meta = TET_ITEM_MAP[itemId];
+    if (meta?.isFixedUnique && effectiveTakenItems.has(itemId)) {
+      return;
+    }
     setError(null);
     setSelectedItems((prev) => {
       if (prev.includes(itemId)) {
@@ -159,6 +177,8 @@ function SendWishModalBody({
             luckyMoney?: LuckyMoneyResult;
             wishCount?: number;
             cozyLevel?: CozyLevel;
+            code?: string;
+            takenFixedItems?: TetItemId[];
             error?: string;
           };
 
@@ -169,6 +189,27 @@ function SendWishModalBody({
               wishCount: data.wishCount ?? 0,
               cozyLevel: data.cozyLevel ?? 0,
             });
+            return;
+          }
+
+          // A fixed decoration was just placed by someone else: update disabled state and let user pick another item
+          if (response.status === 409 && data.code === 'FIXED_ITEM_TAKEN') {
+            const serverTaken = new Set<TetItemId>(data.takenFixedItems ?? []);
+            if (serverTaken.size > 0) {
+              setExtraTakenItems((prev) =>
+                Array.from(new Set([...prev, ...serverTaken]))
+              );
+              setSelectedItems((prev) =>
+                prev.filter(
+                  (id) => !(TET_ITEM_MAP[id]?.isFixedUnique && serverTaken.has(id))
+                )
+              );
+            }
+            setStep(1);
+            setError(
+              data.error ??
+                'Món đồ cố định này đã có người đặt rồi. Hãy chọn món khác nhé!'
+            );
             return;
           }
 
@@ -208,14 +249,14 @@ function SendWishModalBody({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-3 backdrop-blur-sm sm:p-4"
+      className="fixed inset-0 z-50 flex items-end justify-center bg-black/75 p-2 backdrop-blur-sm sm:items-center sm:p-4"
       role="dialog"
       aria-modal="true"
       aria-labelledby="send-wish-title"
       onClick={onClose}
     >
       <div
-        className="tet-glass animate-fade-up relative flex max-h-[92vh] w-full max-w-2xl flex-col overflow-hidden rounded-3xl"
+        className="tet-glass animate-fade-up relative flex max-h-[90dvh] w-full max-w-2xl flex-col overflow-hidden rounded-3xl pb-[env(safe-area-inset-bottom)] sm:pb-0"
         onClick={(event) => event.stopPropagation()}
       >
         {/* Header */}
@@ -251,11 +292,13 @@ function SendWishModalBody({
         {step === 1 ? (
           <>
             <div className="flex items-center justify-between gap-3 border-b border-[#f5c16c]/12 bg-[#1a0a11]/55 px-5 py-3 sm:px-7">
-              <p className="text-xs leading-relaxed text-[#e6cfd4]">
-                Nếu khu vực chính đầy, món đồ sẽ tự treo lên{' '}
-                <strong className="text-[#ffd98a]">Cây Đào/Mai</strong> kèm tên
-                bạn!
-              </p>
+              {/* <p className="text-xs leading-relaxed text-[#e6cfd4]">
+                Đồ cố định chỉ đặt{' '}
+                <strong className="text-[#ffd98a]">1 lần duy nhất</strong> trong
+                phòng • Lì xì & Đèn lồng Hội An có thể{' '}
+                <strong className="text-[#ffd98a]">treo nhiều lần</strong> lên
+                Cây Đào/Mai!
+              </p> */}
               <span
                 className={`shrink-0 rounded-full border px-3 py-1 text-xs font-bold ${
                   selectedItems.length > 0
@@ -280,32 +323,41 @@ function SendWishModalBody({
                     </h3>
                     <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
                       {items.map((item) => {
-                        const isSelected = selectedItems.includes(item.id);
+                        const isTaken =
+                          item.isFixedUnique && effectiveTakenItems.has(item.id);
+                        const isSelected =
+                          !isTaken && selectedItems.includes(item.id);
                         const isDisabled =
-                          !isSelected &&
-                          selectedItems.length >= MAX_ITEMS_PER_WISH;
+                          isTaken ||
+                          (!isSelected &&
+                            selectedItems.length >= MAX_ITEMS_PER_WISH);
                         return (
                           <button
                             key={item.id}
                             type="button"
                             disabled={isDisabled}
+                            aria-disabled={isDisabled}
                             onClick={() => toggleItem(item.id)}
-                            className={`relative flex cursor-pointer items-start gap-3 rounded-2xl border p-3 text-left transition ${
-                              isSelected
-                                ? 'border-[#f5c16c] bg-gradient-to-br from-[#d62828]/30 to-[#f5c16c]/15 text-[#fff8eb] shadow-[0_0_20px_rgba(245,193,108,0.18)]'
-                                : isDisabled
-                                  ? 'cursor-not-allowed border-[#f5c16c]/10 bg-[#180910]/40 text-[#9c8187] opacity-50'
-                                  : 'border-[#f5c16c]/18 bg-[#1a0a11]/65 text-[#f2dfe3] hover:border-[#f5c16c]/50 hover:bg-[#2d121d]/80'
+                            className={`relative flex items-start gap-3 rounded-2xl border p-3 text-left transition ${
+                              isTaken
+                                ? 'cursor-not-allowed border-emerald-400/20 bg-[#140a0e]/55 text-[#8f7b80] opacity-65'
+                                : isSelected
+                                  ? 'cursor-pointer border-[#f5c16c] bg-gradient-to-br from-[#d62828]/30 to-[#f5c16c]/15 text-[#fff8eb] shadow-[0_0_20px_rgba(245,193,108,0.18)]'
+                                  : isDisabled
+                                    ? 'cursor-not-allowed border-[#f5c16c]/10 bg-[#180910]/40 text-[#9c8187] opacity-50'
+                                    : 'cursor-pointer border-[#f5c16c]/18 bg-[#1a0a11]/65 text-[#f2dfe3] hover:border-[#f5c16c]/50 hover:bg-[#2d121d]/80'
                             }`}
                           >
                             <div
-                              className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-white/10 text-xl"
+                              className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-white/10 text-xl ${
+                                isTaken ? 'grayscale-[40%]' : ''
+                              }`}
                               style={{ backgroundColor: `${item.accentColor}26` }}
                               aria-hidden="true"
                             >
                               {item.emoji}
                             </div>
-                            <div className="min-w-0 flex-1 pr-5">
+                            <div className="min-w-0 flex-1 pr-14">
                               <p className="text-sm font-semibold leading-snug">
                                 {item.name}
                               </p>
@@ -313,10 +365,20 @@ function SendWishModalBody({
                                 {item.description}
                               </p>
                             </div>
-                            {isSelected && (
+                            {isTaken ? (
+                              <span className="absolute top-2.5 right-2.5 rounded-full border border-emerald-400/35 bg-emerald-950/75 px-2 py-0.5 text-[10px] font-semibold text-emerald-200">
+                                Đã đặt ✓
+                              </span>
+                            ) : isSelected ? (
                               <span className="absolute top-2.5 right-2.5 flex h-5 w-5 items-center justify-center rounded-full bg-[#ffd98a] text-[#2b1118]">
                                 <Check className="h-3.5 w-3.5 stroke-[3]" />
                               </span>
+                            ) : (
+                              !item.isFixedUnique && (
+                                <span className="absolute top-2.5 right-2.5 rounded-full border border-[#f5c16c]/30 bg-[#f5c16c]/10 px-2 py-0.5 text-[10px] font-medium text-[#ffd98a]">
+                                  Treo nhiều lần
+                                </span>
+                              )
                             )}
                           </button>
                         );
@@ -328,13 +390,25 @@ function SendWishModalBody({
             </div>
 
             <div className="border-t border-[#f5c16c]/18 bg-[#1c0c13]/90 px-5 py-4 sm:px-7">
-              {retryStatus && (
-                <p
-                  role="status"
-                  className="mb-3 rounded-xl border border-amber-300/40 bg-amber-950/60 px-3.5 py-2 text-xs text-amber-100"
-                >
-                  {retryStatus}
-                </p>
+              {submitting ? (
+                <div className="mb-3">
+                  <CuteTetLoader
+                    compact
+                    title={
+                      retryStatus ??
+                      'Đang bày món quà & gửi lời chúc vào phòng...'
+                    }
+                  />
+                </div>
+              ) : (
+                retryStatus && (
+                  <p
+                    role="status"
+                    className="mb-3 rounded-xl border border-amber-300/40 bg-amber-950/60 px-3.5 py-2 text-xs text-amber-100"
+                  >
+                    {retryStatus}
+                  </p>
+                )
               )}
               {error && (
                 <p
@@ -522,13 +596,25 @@ function SendWishModalBody({
             </div>
 
             <div className="border-t border-[#f5c16c]/18 bg-[#1c0c13]/90 px-5 py-4 sm:px-7">
-              {retryStatus && (
-                <p
-                  role="status"
-                  className="mb-3 rounded-xl border border-amber-300/40 bg-amber-950/60 px-3.5 py-2 text-xs text-amber-100"
-                >
-                  {retryStatus}
-                </p>
+              {submitting ? (
+                <div className="mb-3">
+                  <CuteTetLoader
+                    compact
+                    title={
+                      retryStatus ??
+                      'Đang bày món quà & gửi lời chúc vào phòng...'
+                    }
+                  />
+                </div>
+              ) : (
+                retryStatus && (
+                  <p
+                    role="status"
+                    className="mb-3 rounded-xl border border-amber-300/40 bg-amber-950/60 px-3.5 py-2 text-xs text-amber-100"
+                  >
+                    {retryStatus}
+                  </p>
+                )
               )}
               {error && (
                 <p

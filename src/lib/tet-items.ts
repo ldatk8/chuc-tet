@@ -28,20 +28,26 @@ export interface TetItemMeta {
   emoji: string;
   description: string;
   primaryGroup: SlotGroup;
-  canOverflowToTree: true;
+  /** Fixed interior items can only be placed once per house and never overflow onto the tree. */
+  isFixedUnique: boolean;
+  canOverflowToTree: boolean;
+  /** Curated canonical slot index on Page 0 for fixed room decorations. */
+  fixedSlotIndex?: number;
   accentColor: string;
   glbPath?: string;
 }
 
 export const TET_ITEMS: TetItemMeta[] = [
-  // Family figures ('family')
+  // Family figures ('family', slots 0..3 — unique fixed decorations)
   {
     id: 'ong-ba-quay-quan',
     name: 'Ông Bà Sum Vầy',
     emoji: '👴👵',
     description: 'Mái nhà ấm áp nhất khi có tiếng cười hiền hòa của ông bà.',
     primaryGroup: 'family',
-    canOverflowToTree: true,
+    isFixedUnique: true,
+    canOverflowToTree: false,
+    fixedSlotIndex: 0,
     accentColor: '#9b2226',
   },
   {
@@ -50,7 +56,9 @@ export const TET_ITEMS: TetItemMeta[] = [
     emoji: '👨‍👩‍👧',
     description: 'Bố mẹ diện áo dài Tết, chúc gia đình an khang thuận hòa.',
     primaryGroup: 'family',
-    canOverflowToTree: true,
+    isFixedUnique: true,
+    canOverflowToTree: false,
+    fixedSlotIndex: 1,
     accentColor: '#c1121f',
   },
   {
@@ -59,18 +67,22 @@ export const TET_ITEMS: TetItemMeta[] = [
     emoji: '🧒',
     description: 'Rộn ràng tiếng trẻ thơ chúc Tết, nhận lì xì đầu năm.',
     primaryGroup: 'family',
-    canOverflowToTree: true,
+    isFixedUnique: true,
+    canOverflowToTree: false,
+    fixedSlotIndex: 2,
     accentColor: '#e76f51',
   },
 
-  // Tea table ('table')
+  // Tea table ('table', slots 4..9 — unique fixed decorations)
   {
     id: 'banh-chung',
     name: 'Bánh Chưng Xanh',
     emoji: '🟩',
     description: 'Vuông vức đủ đầy, gói trọn đất trời và tình thân sum vầy.',
     primaryGroup: 'table',
-    canOverflowToTree: true,
+    isFixedUnique: true,
+    canOverflowToTree: false,
+    fixedSlotIndex: 4,
     accentColor: '#2d6a4f',
   },
   {
@@ -79,7 +91,9 @@ export const TET_ITEMS: TetItemMeta[] = [
     emoji: '🎋',
     description: 'Gắn kết bền lâu, năm mới ấm no viên mãn.',
     primaryGroup: 'table',
-    canOverflowToTree: true,
+    isFixedUnique: true,
+    canOverflowToTree: false,
+    fixedSlotIndex: 6,
     accentColor: '#40916c',
   },
   {
@@ -88,7 +102,9 @@ export const TET_ITEMS: TetItemMeta[] = [
     emoji: '🍵',
     description: 'Chén trà nóng đầu năm mở lời chúc sức khỏe an khang.',
     primaryGroup: 'table',
-    canOverflowToTree: true,
+    isFixedUnique: true,
+    canOverflowToTree: false,
+    fixedSlotIndex: 5,
     accentColor: '#5c4033',
   },
   {
@@ -97,7 +113,9 @@ export const TET_ITEMS: TetItemMeta[] = [
     emoji: '🍉',
     description: 'Vỏ xanh ruột đỏ tượng trưng cho năm mới phát tài đỏ thắm.',
     primaryGroup: 'table',
-    canOverflowToTree: true,
+    isFixedUnique: true,
+    canOverflowToTree: false,
+    fixedSlotIndex: 8,
     accentColor: '#386641',
   },
   {
@@ -106,18 +124,22 @@ export const TET_ITEMS: TetItemMeta[] = [
     emoji: '🍬',
     description: 'Vị ngọt ngào sum họp, chúc một năm đầy ắp niềm vui.',
     primaryGroup: 'table',
-    canOverflowToTree: true,
+    isFixedUnique: true,
+    canOverflowToTree: false,
+    fixedSlotIndex: 7,
     accentColor: '#9b2226',
   },
 
-  // Sideboard shelf ('shelf')
+  // Sideboard shelf ('shelf', slots 10..14 — unique fixed decorations)
   {
     id: 'mam-ngu-qua-bac',
     name: 'Mâm Ngũ Quả Bưởi Đỏ',
     emoji: '🍊',
     description: 'Nải chuối xanh ôm bưởi đỏ chữ Lộc, quýt, lê vàng, hoa mai và thẻ Phúc Lộc.',
     primaryGroup: 'shelf',
-    canOverflowToTree: true,
+    isFixedUnique: true,
+    canOverflowToTree: false,
+    fixedSlotIndex: 12,
     accentColor: '#c1121f',
   },
   {
@@ -126,7 +148,9 @@ export const TET_ITEMS: TetItemMeta[] = [
     emoji: '🥭',
     description: 'Cầu dừa đủ xoài sung tròn đầy, năm mới dư dả sung túc.',
     primaryGroup: 'shelf',
-    canOverflowToTree: true,
+    isFixedUnique: true,
+    canOverflowToTree: false,
+    fixedSlotIndex: 14,
     accentColor: '#f77f00',
   },
   {
@@ -135,7 +159,9 @@ export const TET_ITEMS: TetItemMeta[] = [
     emoji: '🏺',
     description: 'Rước sinh khí mùa xuân và niềm vui tươi mới vào nhà.',
     primaryGroup: 'shelf',
-    canOverflowToTree: true,
+    isFixedUnique: true,
+    canOverflowToTree: false,
+    fixedSlotIndex: 10,
     accentColor: '#1d3557',
   },
   {
@@ -144,7 +170,9 @@ export const TET_ITEMS: TetItemMeta[] = [
     emoji: '🪙',
     description: 'Phú quý cát tường, công việc thuận buồm xuôi gió.',
     primaryGroup: 'shelf',
-    canOverflowToTree: true,
+    isFixedUnique: true,
+    canOverflowToTree: false,
+    fixedSlotIndex: 11,
     accentColor: '#ffb703',
   },
   {
@@ -153,18 +181,22 @@ export const TET_ITEMS: TetItemMeta[] = [
     emoji: '🐱',
     description: 'Vẫy gọi may mắn, bạn bè quý nhân tề tựu suốt năm.',
     primaryGroup: 'shelf',
-    canOverflowToTree: true,
+    isFixedUnique: true,
+    canOverflowToTree: false,
+    fixedSlotIndex: 13,
     accentColor: '#f5ebe0',
   },
 
-  // Walls ('wall')
+  // Walls ('wall', slots 15..19 — unique fixed decorations)
   {
     id: 'cau-doi-do',
     name: 'Đôi Câu Đối Đỏ',
     emoji: '📜',
     description: 'Nét bút xuân chúc gia đạo bình an, vạn sự cát tường.',
     primaryGroup: 'wall',
-    canOverflowToTree: true,
+    isFixedUnique: true,
+    canOverflowToTree: false,
+    fixedSlotIndex: 15,
     accentColor: '#b5171e',
   },
   {
@@ -173,7 +205,9 @@ export const TET_ITEMS: TetItemMeta[] = [
     emoji: '🏮',
     description: 'Thắp sáng gian phòng ấm áp, xua đi điều cũ đón bình minh.',
     primaryGroup: 'wall',
-    canOverflowToTree: true,
+    isFixedUnique: true,
+    canOverflowToTree: false,
+    fixedSlotIndex: 18,
     accentColor: '#c1121f',
   },
   {
@@ -182,7 +216,9 @@ export const TET_ITEMS: TetItemMeta[] = [
     emoji: '🧨',
     description: 'Rộn ràng tiếng cười, chào đón năm mới tưng bừng khởi sắc.',
     primaryGroup: 'wall',
-    canOverflowToTree: true,
+    isFixedUnique: true,
+    canOverflowToTree: false,
+    fixedSlotIndex: 16,
     accentColor: '#e63946',
   },
   {
@@ -191,17 +227,20 @@ export const TET_ITEMS: TetItemMeta[] = [
     emoji: '🪭',
     description: 'Nét đẹp cổ truyền thanh tao, đón gió xuân mát lành.',
     primaryGroup: 'wall',
-    canOverflowToTree: true,
+    isFixedUnique: true,
+    canOverflowToTree: false,
+    fixedSlotIndex: 17,
     accentColor: '#ae2012',
   },
 
-  // Tree ornaments ('tree')
+  // Tree ornaments ('tree', slots 20..35 — repeatable / unlimited on Peach & Apricot tree)
   {
     id: 'bao-li-xi',
     name: 'Bao Lì Xì Đỏ',
     emoji: '🧧',
     description: 'Gửi trao may mắn, bình an và khởi đầu hanh thông.',
     primaryGroup: 'tree',
+    isFixedUnique: false,
     canOverflowToTree: true,
     accentColor: '#d62828',
   },
@@ -211,6 +250,7 @@ export const TET_ITEMS: TetItemMeta[] = [
     emoji: '✨',
     description: 'Phong bao vàng son cầu chúc tài lộc dồi dào.',
     primaryGroup: 'tree',
+    isFixedUnique: false,
     canOverflowToTree: true,
     accentColor: '#e9c46a',
   },
@@ -220,6 +260,7 @@ export const TET_ITEMS: TetItemMeta[] = [
     emoji: '🪅',
     description: 'Sắc lụa lung linh mang nét thơ mộng phố cổ vào nhà.',
     primaryGroup: 'tree',
+    isFixedUnique: false,
     canOverflowToTree: true,
     accentColor: '#f4a261',
   },
