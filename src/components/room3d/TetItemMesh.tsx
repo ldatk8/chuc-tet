@@ -46,6 +46,8 @@ export interface TetItemMeshProps {
   placement: WishPlacementDTO;
   slot: RoomSlot;
   isSelected: boolean;
+  alwaysShowBadge?: boolean;
+  peekBadge?: boolean;
   previewMode?: boolean;
   onSelectWish?: (wish: PublicWishDTO) => void;
 }
@@ -1897,6 +1899,8 @@ export function TetItemMesh({
   placement,
   slot,
   isSelected,
+  alwaysShowBadge = false,
+  peekBadge = false,
   previewMode = false,
   onSelectWish,
 }: TetItemMeshProps) {
@@ -1904,6 +1908,25 @@ export function TetItemMesh({
   const swayGroupRef = useRef<THREE.Group>(null);
   const popProgressRef = useRef(0);
   const [hovered, setHovered] = useState(false);
+  const shouldShowBadge =
+    !previewMode && (hovered || isSelected || alwaysShowBadge || peekBadge);
+  const [badgeEntered, setBadgeEntered] = useState(false);
+
+  useEffect(() => {
+    if (shouldShowBadge) {
+      const enterTimer = window.setTimeout(() => {
+        setBadgeEntered(true);
+      }, 0);
+      return () => window.clearTimeout(enterTimer);
+    }
+    const exitTimer = window.setTimeout(() => {
+      setBadgeEntered(false);
+    }, 520);
+    return () => window.clearTimeout(exitTimer);
+  }, [shouldShowBadge]);
+
+  const mountBadge = !previewMode && (shouldShowBadge || badgeEntered);
+  const showBadgeOpaque = shouldShowBadge && badgeEntered;
 
   const meta = TET_ITEM_MAP[placement.itemType];
   const isTreeOrnament = placement.isTreeOrnament;
@@ -2022,7 +2045,7 @@ export function TetItemMesh({
           )}
         </group>
 
-        {!previewMode && (
+        {mountBadge && (
           <Html
             position={[0, badgeY, 0]}
             center
@@ -2031,10 +2054,14 @@ export function TetItemMesh({
             style={{ pointerEvents: 'none' }}
           >
             <div
-              className={`max-w-[92px] truncate whitespace-nowrap rounded-full border px-2 py-0.5 text-[10px] font-semibold shadow-md backdrop-blur-sm transition-transform sm:max-w-none sm:px-2.5 sm:text-[11px] ${
+              className={`max-w-[92px] truncate whitespace-nowrap rounded-full border px-2 py-0.5 text-[10px] font-semibold shadow-md backdrop-blur-sm transition-all duration-500 sm:max-w-none sm:px-2.5 sm:text-[11px] ${
+                showBadgeOpaque ? 'opacity-100' : 'opacity-0'
+              } ${
                 isSelected
                   ? 'scale-110 border-amber-400 bg-red-800/95 text-amber-100'
-                  : 'border-amber-300/80 bg-[#fff8e7]/92 text-[#6b211a]'
+                  : alwaysShowBadge
+                    ? 'border-amber-300/95 bg-[#fff8e7]/96 text-[#6b211a] ring-1 ring-amber-300/45'
+                    : 'border-amber-300/80 bg-[#fff8e7]/92 text-[#6b211a]'
               }`}
             >
               {shortSender}

@@ -287,6 +287,7 @@ export function HouseExperience({
           activePage={safeActivePage}
           replayVisibleCount={replayVisibleCount}
           selectedWishId={selectedWishId}
+          recentWishId={recentWish?.id ?? null}
           onSelectWish={handleSelectWish}
           deferMountMs={120}
           posterSrc="/preview-room-v2.jpg"

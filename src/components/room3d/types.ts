@@ -7,6 +7,7 @@ export interface Room3DProps {
   activePage: number;
   replayVisibleCount?: number | null;
   selectedWishId?: string | null;
+  recentWishId?: string | null;
   onSelectWish?: (wish: PublicWishDTO) => void;
   previewMode?: boolean;
   /** Pauses 3D frameloop & staged streaming while typing or modal is open */

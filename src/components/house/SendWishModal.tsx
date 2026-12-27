@@ -5,6 +5,7 @@ import {
   ArrowLeft,
   ArrowRight,
   Check,
+  ChevronDown,
   Gift,
   Globe,
   Lock,
@@ -75,6 +76,7 @@ function SendWishModalBody({
   const [step, setStep] = useState<1 | 2>(1);
   const [selectedItems, setSelectedItems] = useState<TetItemId[]>([]);
   const [extraTakenItems, setExtraTakenItems] = useState<TetItemId[]>([]);
+  const [showTakenItems, setShowTakenItems] = useState(false);
   const [cardTemplate, setCardTemplate] =
     useState<CardTemplate>('do-truyen-thong');
   const [senderName, setSenderName] = useState('');
@@ -94,6 +96,23 @@ function SendWishModalBody({
     }
     return merged;
   }, [takenFixedItems, extraTakenItems]);
+
+  const { availableGroups, takenItems } = useMemo(() => {
+    const groups = SLOT_GROUP_ORDER.map((meta) => ({
+      ...meta,
+      items: TET_ITEMS.filter(
+        (item) =>
+          item.primaryGroup === meta.group &&
+          !(item.isFixedUnique && effectiveTakenItems.has(item.id))
+      ),
+    })).filter((group) => group.items.length > 0);
+
+    const taken = TET_ITEMS.filter(
+      (item) => item.isFixedUnique && effectiveTakenItems.has(item.id)
+    );
+
+    return { availableGroups: groups, takenItems: taken };
+  }, [effectiveTakenItems]);
 
   useEffect(() => {
     function onKeyDown(event: KeyboardEvent) {
@@ -311,82 +330,110 @@ function SendWishModalBody({
             </div>
 
             <div className="flex-1 space-y-5 overflow-y-auto px-5 py-4 sm:px-7">
-              {SLOT_GROUP_ORDER.map(({ group, label, emoji }) => {
-                const items = TET_ITEMS.filter(
-                  (item) => item.primaryGroup === group
-                );
-                return (
-                  <section key={group}>
-                    <h3 className="mb-2.5 flex items-center gap-2 text-xs font-bold tracking-[0.12em] text-[#ffd98a] uppercase">
-                      <span aria-hidden="true">{emoji}</span>
-                      <span>{label}</span>
-                    </h3>
-                    <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
-                      {items.map((item) => {
-                        const isTaken =
-                          item.isFixedUnique && effectiveTakenItems.has(item.id);
-                        const isSelected =
-                          !isTaken && selectedItems.includes(item.id);
-                        const isDisabled =
-                          isTaken ||
-                          (!isSelected &&
-                            selectedItems.length >= MAX_ITEMS_PER_WISH);
-                        return (
-                          <button
-                            key={item.id}
-                            type="button"
-                            disabled={isDisabled}
-                            aria-disabled={isDisabled}
-                            onClick={() => toggleItem(item.id)}
-                            className={`relative flex items-start gap-3 rounded-2xl border p-3 text-left transition ${
-                              isTaken
-                                ? 'cursor-not-allowed border-emerald-400/20 bg-[#140a0e]/55 text-[#8f7b80] opacity-65'
-                                : isSelected
-                                  ? 'cursor-pointer border-[#f5c16c] bg-gradient-to-br from-[#d62828]/30 to-[#f5c16c]/15 text-[#fff8eb] shadow-[0_0_20px_rgba(245,193,108,0.18)]'
-                                  : isDisabled
-                                    ? 'cursor-not-allowed border-[#f5c16c]/10 bg-[#180910]/40 text-[#9c8187] opacity-50'
-                                    : 'cursor-pointer border-[#f5c16c]/18 bg-[#1a0a11]/65 text-[#f2dfe3] hover:border-[#f5c16c]/50 hover:bg-[#2d121d]/80'
-                            }`}
+              {availableGroups.map(({ group, label, emoji, items }) => (
+                <section key={group}>
+                  <h3 className="mb-2.5 flex items-center gap-2 text-xs font-bold tracking-[0.12em] text-[#ffd98a] uppercase">
+                    <span aria-hidden="true">{emoji}</span>
+                    <span>{label}</span>
+                  </h3>
+                  <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+                    {items.map((item) => {
+                      const isSelected = selectedItems.includes(item.id);
+                      const isDisabled =
+                        !isSelected &&
+                        selectedItems.length >= MAX_ITEMS_PER_WISH;
+                      return (
+                        <button
+                          key={item.id}
+                          type="button"
+                          disabled={isDisabled}
+                          aria-disabled={isDisabled}
+                          onClick={() => toggleItem(item.id)}
+                          className={`relative flex items-start gap-3 rounded-2xl border p-3 text-left transition ${
+                            isSelected
+                              ? 'cursor-pointer border-[#f5c16c] bg-gradient-to-br from-[#d62828]/30 to-[#f5c16c]/15 text-[#fff8eb] shadow-[0_0_20px_rgba(245,193,108,0.18)]'
+                              : isDisabled
+                                ? 'cursor-not-allowed border-[#f5c16c]/10 bg-[#180910]/40 text-[#9c8187] opacity-50'
+                                : 'cursor-pointer border-[#f5c16c]/18 bg-[#1a0a11]/65 text-[#f2dfe3] hover:border-[#f5c16c]/50 hover:bg-[#2d121d]/80'
+                          }`}
+                        >
+                          <div
+                            className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-white/10 text-xl"
+                            style={{ backgroundColor: `${item.accentColor}26` }}
+                            aria-hidden="true"
                           >
-                            <div
-                              className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-white/10 text-xl ${
-                                isTaken ? 'grayscale-[40%]' : ''
-                              }`}
-                              style={{ backgroundColor: `${item.accentColor}26` }}
-                              aria-hidden="true"
-                            >
-                              {item.emoji}
-                            </div>
-                            <div className="min-w-0 flex-1 pr-14">
-                              <p className="text-sm font-semibold leading-snug">
-                                {item.name}
-                              </p>
-                              <p className="mt-0.5 line-clamp-2 text-[11px] leading-relaxed opacity-80">
-                                {item.description}
-                              </p>
-                            </div>
-                            {isTaken ? (
-                              <span className="absolute top-2.5 right-2.5 rounded-full border border-emerald-400/35 bg-emerald-950/75 px-2 py-0.5 text-[10px] font-semibold text-emerald-200">
-                                Đã đặt ✓
-                              </span>
-                            ) : isSelected ? (
-                              <span className="absolute top-2.5 right-2.5 flex h-5 w-5 items-center justify-center rounded-full bg-[#ffd98a] text-[#2b1118]">
-                                <Check className="h-3.5 w-3.5 stroke-[3]" />
-                              </span>
-                            ) : (
-                              !item.isFixedUnique && (
-                                <span className="absolute top-2.5 right-2.5 rounded-full border border-[#f5c16c]/30 bg-[#f5c16c]/10 px-2 py-0.5 text-[10px] font-medium text-[#ffd98a]">
-                                  Treo nhiều lần
-                                </span>
-                              )
-                            )}
-                          </button>
-                        );
-                      })}
+                            {item.emoji}
+                          </div>
+                          <div
+                            className={`min-w-0 flex-1 ${isSelected ? 'pr-7' : 'pr-1'}`}
+                          >
+                            <p className="text-sm font-semibold leading-snug">
+                              {item.name}
+                            </p>
+                            <p className="mt-0.5 line-clamp-2 text-[11px] leading-relaxed opacity-80">
+                              {item.description}
+                            </p>
+                          </div>
+                          {isSelected && (
+                            <span className="absolute top-2.5 right-2.5 flex h-5 w-5 items-center justify-center rounded-full bg-[#ffd98a] text-[#2b1118]">
+                              <Check className="h-3.5 w-3.5 stroke-[3]" />
+                            </span>
+                          )}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </section>
+              ))}
+
+              {takenItems.length > 0 && (
+                <section className="border-t border-[#f5c16c]/12 pt-3">
+                  <button
+                    type="button"
+                    aria-expanded={showTakenItems}
+                    onClick={() => setShowTakenItems((prev) => !prev)}
+                    className="flex w-full cursor-pointer items-center justify-between rounded-xl px-2 py-2 text-xs font-medium text-[#b99ca2] transition hover:bg-[#261119]/60 hover:text-[#e6cfd4]"
+                  >
+                    <span>
+                      Đã có người đặt trong phòng ({takenItems.length} món)
+                    </span>
+                    <ChevronDown
+                      className={`h-4 w-4 transition-transform duration-200 ${showTakenItems ? 'rotate-180' : ''}`}
+                    />
+                  </button>
+
+                  {showTakenItems && (
+                    <div className="mt-2.5 grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+                      {takenItems.map((item) => (
+                        <div
+                          key={item.id}
+                          aria-disabled="true"
+                          className="relative flex cursor-not-allowed items-start gap-3 rounded-2xl border border-emerald-400/18 bg-[#140a0e]/55 p-3 text-left text-[#8f7b80] opacity-65"
+                        >
+                          <div
+                            className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-white/10 text-xl grayscale-[40%]"
+                            style={{ backgroundColor: `${item.accentColor}26` }}
+                            aria-hidden="true"
+                          >
+                            {item.emoji}
+                          </div>
+                          <div className="min-w-0 flex-1 pr-16">
+                            <p className="text-sm font-semibold leading-snug">
+                              {item.name}
+                            </p>
+                            <p className="mt-0.5 line-clamp-2 text-[11px] leading-relaxed opacity-80">
+                              {item.description}
+                            </p>
+                          </div>
+                          <span className="absolute top-2.5 right-2.5 rounded-full border border-emerald-400/35 bg-emerald-950/75 px-2 py-0.5 text-[10px] font-semibold text-emerald-200">
+                            Đã đặt ✓
+                          </span>
+                        </div>
+                      ))}
                     </div>
-                  </section>
-                );
-              })}
+                  )}
+                </section>
+              )}
             </div>
 
             <div className="border-t border-[#f5c16c]/18 bg-[#1c0c13]/90 px-5 py-4 sm:px-7">

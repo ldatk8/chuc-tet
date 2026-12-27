@@ -17,6 +17,7 @@ import { getStudioEnvironmentMap } from './textures';
 import type { Room3DProps } from './types';
 
 const CAMERA_FOV_DEG = 22;
+const INTRO_BADGE_PEEK_MS = 2800;
 const CAMERA_TARGET: readonly [number, number, number] = [0, 1.48, 0];
 const ISO_LEN = Math.hypot(1, 0.74, 1);
 const ISO_DIR: readonly [number, number, number] = [
@@ -105,6 +106,7 @@ export function LivingRoomCanvas({
   activePage,
   replayVisibleCount = null,
   selectedWishId = null,
+  recentWishId = null,
   onSelectWish,
   previewMode = false,
   paused = false,
@@ -125,6 +127,7 @@ export function LivingRoomCanvas({
   const [buildStage, setBuildStage] = useState<1 | 2 | 3 | 4>(1);
   const [mountedCount, setMountedCount] = useState(0);
   const [qualityMode, setQualityMode] = useState<'draft' | 'hd'>('draft');
+  const [peekDismissedPage, setPeekDismissedPage] = useState<string | null>(null);
 
   const visiblePlacements = useMemo(() => {
     const sourceWishes =
@@ -150,6 +153,79 @@ export function LivingRoomCanvas({
   }, [wishes, activePage, replayVisibleCount]);
 
   const targetCount = visiblePlacements.length;
+  const peekKey = String(activePage);
+  const isIntroPeeking =
+    !previewMode &&
+    replayVisibleCount === null &&
+    peekDismissedPage !== peekKey;
+
+  const latestWishId = useMemo(() => {
+    if (replayVisibleCount != null) {
+      const visible = wishes.slice(0, Math.max(0, replayVisibleCount));
+      return visible.length > 0 ? visible[visible.length - 1].id : null;
+    }
+    if (recentWishId && wishes.some((wish) => wish.id === recentWishId)) {
+      return recentWishId;
+    }
+    if (wishes.length === 0) {
+      return null;
+    }
+    let newest = wishes[0];
+    let newestTime = Date.parse(newest.createdAt);
+    for (let i = 1; i < wishes.length; i += 1) {
+      const candidate = wishes[i];
+      const candidateTime = Date.parse(candidate.createdAt);
+      if (
+        !Number.isNaN(candidateTime) &&
+        (Number.isNaN(newestTime) || candidateTime >= newestTime)
+      ) {
+        newest = candidate;
+        newestTime = candidateTime;
+      }
+    }
+    return newest.id;
+  }, [wishes, recentWishId, replayVisibleCount]);
+
+  const primaryPlacementKeyByWishId = useMemo(() => {
+    const map = new Map<string, string>();
+    for (const entry of visiblePlacements) {
+      if (!map.has(entry.wish.id)) {
+        map.set(entry.wish.id, entry.key);
+      }
+    }
+    return map;
+  }, [visiblePlacements]);
+
+  useEffect(() => {
+    if (
+      paused ||
+      previewMode ||
+      !canvasReady ||
+      buildStage < 4 ||
+      replayVisibleCount != null ||
+      mountedCount < targetCount ||
+      targetCount === 0 ||
+      peekDismissedPage === peekKey
+    ) {
+      return;
+    }
+
+    const timer = window.setTimeout(() => {
+      setPeekDismissedPage(peekKey);
+    }, INTRO_BADGE_PEEK_MS);
+
+    return () => window.clearTimeout(timer);
+  }, [
+    paused,
+    previewMode,
+    canvasReady,
+    buildStage,
+    replayVisibleCount,
+    mountedCount,
+    targetCount,
+    peekDismissedPage,
+    peekKey,
+  ]);
 
   useEffect(() => {
     if (!canvasReady || paused || buildStage >= 4) {
@@ -376,17 +452,23 @@ export function LivingRoomCanvas({
 
           <RoomStructure theme={theme} cozyLevel={cozyLevel} buildStage={buildStage} />
 
-          {renderedPlacements.map(({ key, wish, placement, slot }) => (
-            <TetItemMesh
-              key={key}
-              wish={wish}
-              placement={placement}
-              slot={slot}
-              isSelected={selectedWishId === wish.id}
-              previewMode={previewMode}
-              onSelectWish={onSelectWish}
-            />
-          ))}
+          {renderedPlacements.map(({ key, wish, placement, slot }) => {
+            const isPrimaryForWish =
+              primaryPlacementKeyByWishId.get(wish.id) === key;
+            return (
+              <TetItemMesh
+                key={key}
+                wish={wish}
+                placement={placement}
+                slot={slot}
+                isSelected={selectedWishId === wish.id}
+                alwaysShowBadge={isPrimaryForWish && wish.id === latestWishId}
+                peekBadge={isPrimaryForWish && isIntroPeeking}
+                previewMode={previewMode}
+                onSelectWish={onSelectWish}
+              />
+            );
+          })}
         </Canvas>
       </div>
 
