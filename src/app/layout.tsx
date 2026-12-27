@@ -18,13 +18,32 @@ const playfairDisplay = Playfair_Display({
   display: 'swap',
 });
 
-function resolveMetadataBase(): URL {
-  const raw = process.env.NEXT_PUBLIC_APP_URL?.trim() || 'http://localhost:3000';
-  try {
-    return new URL(raw);
-  } catch {
-    return new URL('http://localhost:3000');
+function normalizeMetadataOrigin(raw: string): string {
+  const trimmed = raw.trim();
+  if (/^https?:\/\//i.test(trimmed)) {
+    return trimmed;
   }
+  return `https://${trimmed}`;
+}
+
+function resolveMetadataBase(): URL {
+  const candidates = [
+    process.env.NEXT_PUBLIC_APP_URL,
+    process.env.VERCEL_PROJECT_PRODUCTION_URL,
+    process.env.VERCEL_URL,
+    'http://localhost:3000',
+  ];
+
+  for (const raw of candidates) {
+    if (!raw?.trim()) continue;
+    try {
+      return new URL(normalizeMetadataOrigin(raw));
+    } catch {
+      continue;
+    }
+  }
+
+  return new URL('http://localhost:3000');
 }
 
 export const metadata: Metadata = {

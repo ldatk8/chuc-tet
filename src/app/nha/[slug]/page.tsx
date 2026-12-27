@@ -11,17 +11,72 @@ import { computeTotalPages } from '@/lib/room-slots';
 
 const SLUG_REGEX = /^[A-Za-z0-9_-]{6,24}$/;
 
-export async function generateMetadata(): Promise<Metadata> {
+export async function generateMetadata({
+  params,
+}: {
+  params: Promise<{ slug: string }>;
+}): Promise<Metadata> {
+  const { slug } = await params;
+
+  const fallbackTitle = 'Ghé thăm Nhà Tết Sum Vầy — Gửi lời chúc Tết 3D';
+  const fallbackDescription =
+    'Bước vào gian phòng khách Tết 3D ấm áp, đặt món đồ Tết, treo lì xì lên cây đào/mai và rút bao lì xì nhân phẩm đầu năm.';
+
+  if (!SLUG_REGEX.test(slug)) {
+    return {
+      title: fallbackTitle,
+      description: fallbackDescription,
+      openGraph: {
+        title: fallbackTitle,
+        description: fallbackDescription,
+        locale: 'vi_VN',
+        type: 'website',
+      },
+    };
+  }
+
+  let houseTitle: string | null = null;
+  let ownerName: string | null = null;
+  let wishCount = 0;
+
+  try {
+    const snapshot = await getCachedHouseSnapshot(slug);
+    if (snapshot?.house) {
+      houseTitle = snapshot.house.title;
+      ownerName = snapshot.house.ownerName;
+      wishCount = snapshot.house.wishCount;
+    }
+  } catch {
+    // Safe fallback if DB is temporarily unreachable.
+  }
+
+  const canonicalPath = `/nha/${encodeURIComponent(slug)}`;
+  const title = houseTitle
+    ? `${houseTitle} — Gửi lời chúc Tết 3D`
+    : fallbackTitle;
+  const description =
+    houseTitle && ownerName
+      ? `Ghé thăm ${houseTitle} của ${ownerName} (${wishCount} lời chúc sum vầy), gửi lời chúc Tết 3D và rút bao lì xì nhân phẩm đầu năm!`
+      : fallbackDescription;
+
   return {
-    title: 'Ghé thăm Nhà Tết Sum Vầy — Gửi lời chúc Tết 3D',
-    description:
-      'Bước vào gian phòng khách Tết 3D ấm áp, đặt món đồ Tết, treo lì xì lên cây đào/mai và rút bao lì xì nhân phẩm đầu năm.',
+    title,
+    description,
+    alternates: {
+      canonical: canonicalPath,
+    },
     openGraph: {
-      title: 'Ghé thăm Nhà Tết Sum Vầy — Gửi lời chúc Tết 3D',
-      description:
-        'Nhấn để gửi lời chúc Tết ấm áp và nhận bao lì xì nhân phẩm đầu năm mới!',
+      title,
+      description,
+      url: canonicalPath,
+      siteName: 'Nhà Tết Sum Vầy',
       locale: 'vi_VN',
       type: 'website',
+    },
+    twitter: {
+      card: 'summary_large_image',
+      title,
+      description,
     },
   };
 }

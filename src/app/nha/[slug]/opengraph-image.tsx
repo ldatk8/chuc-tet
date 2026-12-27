@@ -9,6 +9,73 @@ export const size = {
 export const contentType = 'image/png';
 
 const SLUG_REGEX = /^[A-Za-z0-9_-]{6,24}$/;
+const FONT_CSS_URL =
+  'https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@600;700;800&display=swap';
+const LEGACY_TTF_UA = 'Mozilla/5.0 (Linux; U; Android 2.2)';
+
+type OgFontWeight = 600 | 700 | 800;
+
+interface OgFontOption {
+  name: string;
+  data: ArrayBuffer;
+  weight: OgFontWeight;
+  style: 'normal';
+}
+
+let cachedFontsPromise: Promise<OgFontOption[]> | null = null;
+
+async function fetchVietnameseOgFonts(): Promise<OgFontOption[]> {
+  const cssRes = await fetch(FONT_CSS_URL, {
+    headers: { 'User-Agent': LEGACY_TTF_UA },
+    signal: AbortSignal.timeout(4000),
+  });
+  if (!cssRes.ok) {
+    throw new Error(`Font CSS request failed: ${cssRes.status}`);
+  }
+  const cssText = await cssRes.text();
+  const faceRegex =
+    /@font-face\s*\{[\s\S]*?font-weight:\s*(600|700|800)[\s\S]*?src:\s*url\((https:\/\/[^)]+\.ttf)\)/g;
+
+  const entries: Array<{ weight: OgFontWeight; url: string }> = [];
+  let match: RegExpExecArray | null;
+  while ((match = faceRegex.exec(cssText)) !== null) {
+    entries.push({
+      weight: Number(match[1]) as OgFontWeight,
+      url: match[2],
+    });
+  }
+
+  if (entries.length === 0) {
+    return [];
+  }
+
+  return Promise.all(
+    entries.map(async ({ weight, url }) => {
+      const fontRes = await fetch(url, {
+        signal: AbortSignal.timeout(4000),
+      });
+      if (!fontRes.ok) {
+        throw new Error(`Font binary request failed: ${fontRes.status}`);
+      }
+      return {
+        name: 'Be Vietnam Pro',
+        data: await fontRes.arrayBuffer(),
+        weight,
+        style: 'normal' as const,
+      };
+    })
+  );
+}
+
+async function getOgFonts(): Promise<OgFontOption[]> {
+  if (!cachedFontsPromise) {
+    cachedFontsPromise = fetchVietnameseOgFonts().catch(() => {
+      cachedFontsPromise = null;
+      return [];
+    });
+  }
+  return cachedFontsPromise;
+}
 
 export default async function OpenGraphImage({
   params,
@@ -43,6 +110,8 @@ export default async function OpenGraphImage({
     }
   }
 
+  const fonts = await getOgFonts();
+
   return new ImageResponse(
     (
       <div
@@ -56,6 +125,8 @@ export default async function OpenGraphImage({
           background:
             'radial-gradient(circle at 50% 0%, #5c1824 0%, #2b111c 50%, #160a10 100%)',
           color: '#fdf4e7',
+          fontFamily:
+            fonts.length > 0 ? '"Be Vietnam Pro", sans-serif' : 'sans-serif',
           padding: '48px',
           position: 'relative',
         }}
@@ -64,7 +135,10 @@ export default async function OpenGraphImage({
         <div
           style={{
             position: 'absolute',
-            inset: '24px',
+            top: '24px',
+            right: '24px',
+            bottom: '24px',
+            left: '24px',
             border: '3px solid rgba(245, 193, 108, 0.72)',
             borderRadius: '32px',
             display: 'flex',
@@ -74,7 +148,10 @@ export default async function OpenGraphImage({
         <div
           style={{
             position: 'absolute',
-            inset: '38px',
+            top: '38px',
+            right: '38px',
+            bottom: '38px',
+            left: '38px',
             border: '1px solid rgba(245, 193, 108, 0.35)',
             borderRadius: '22px',
             display: 'flex',
@@ -174,6 +251,9 @@ export default async function OpenGraphImage({
         </div>
       </div>
     ),
-    { ...size }
+    {
+      ...size,
+      ...(fonts.length > 0 ? { fonts } : {}),
+    }
   );
 }
