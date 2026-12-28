@@ -15,6 +15,7 @@ const contentSecurityPolicy = [
 
 const nextConfig: NextConfig = {
   /* config options here */
+  allowedDevOrigins: ["192.168.1.12"],
   cacheComponents: true,
   partialPrefetching: true,
   images: {

@@ -119,7 +119,7 @@ export function TetMusicControl() {
         <div
           role="menu"
           aria-label="Chọn bài nhạc Tết"
-          className="tet-glass animate-fade-up absolute right-0 z-40 mt-2 w-72 rounded-2xl border-[#f5c16c]/35 p-2.5 shadow-[0_20px_50px_rgba(0,0,0,0.6)]"
+          className="animate-fade-up absolute right-0 z-50 mt-2 w-72 rounded-2xl border border-[#f5c16c]/40 bg-[#1d0b14]/95 p-2.5 shadow-[0_24px_60px_rgba(0,0,0,0.72)] backdrop-blur-xl"
         >
           <div className="mb-1.5 flex items-center justify-between gap-2 px-2 py-1">
             <span className="inline-flex items-center gap-1.5 text-[11px] font-bold tracking-wider text-[#ffd98a] uppercase">

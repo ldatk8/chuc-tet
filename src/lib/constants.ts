@@ -18,7 +18,7 @@ export const TREE_SLOTS_COUNT = 16; // 20..35 (tree branch & overflow ornaments)
 export const SLOTS_PER_PAGE = INTERIOR_SLOTS_COUNT + TREE_SLOTS_COUNT; // 36
 
 export const MIN_ITEMS_PER_WISH = 1;
-export const MAX_ITEMS_PER_WISH = 2;
+export const MAX_ITEMS_PER_WISH = 1;
 
 export const COZY_THRESHOLDS = {
   LEVEL_1: 4,

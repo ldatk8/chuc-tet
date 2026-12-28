@@ -1,14 +1,18 @@
 'use client';
 
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import Image from 'next/image';
 import {
   ArrowLeft,
   ArrowRight,
   Check,
   ChevronDown,
+  ChevronLeft,
+  ChevronRight,
   Gift,
   Globe,
   Lock,
+  Maximize2,
   Send,
   ShieldCheck,
   X,
@@ -28,11 +32,12 @@ import type {
 } from '@/types/house';
 import { CARD_TEMPLATES, SLOT_GROUP_ORDER } from './ui-meta';
 import { CuteTetLoader } from '@/components/ui/CuteTetLoader';
+import { TetGreetingCard } from './TetGreetingCard';
 
 interface SendWishModalProps {
   open: boolean;
   slug: string;
-  houseTitle: string;
+  ownerName: string;
   takenFixedItems: ReadonlySet<TetItemId>;
   onClose: () => void;
   onSuccess: (payload: {
@@ -46,7 +51,7 @@ interface SendWishModalProps {
 export function SendWishModal({
   open,
   slug,
-  houseTitle,
+  ownerName,
   takenFixedItems,
   onClose,
   onSuccess,
@@ -58,7 +63,7 @@ export function SendWishModal({
   return (
     <SendWishModalBody
       slug={slug}
-      houseTitle={houseTitle}
+      ownerName={ownerName}
       takenFixedItems={takenFixedItems}
       onClose={onClose}
       onSuccess={onSuccess}
@@ -68,17 +73,18 @@ export function SendWishModal({
 
 function SendWishModalBody({
   slug,
-  houseTitle,
+  ownerName,
   takenFixedItems,
   onClose,
   onSuccess,
 }: Omit<SendWishModalProps, 'open'>) {
-  const [step, setStep] = useState<1 | 2>(1);
+  const [step, setStep] = useState<1 | 2 | 3>(1);
   const [selectedItems, setSelectedItems] = useState<TetItemId[]>([]);
   const [extraTakenItems, setExtraTakenItems] = useState<TetItemId[]>([]);
   const [showTakenItems, setShowTakenItems] = useState(false);
-  const [cardTemplate, setCardTemplate] =
-    useState<CardTemplate>('do-truyen-thong');
+  const [cardTemplate, setCardTemplate] = useState<CardTemplate>('thiep-01');
+  const [zoomOpen, setZoomOpen] = useState(false);
+  const thumbRefs = useRef<Record<string, HTMLButtonElement | null>>({});
   const [senderName, setSenderName] = useState('');
   const [isAnonymous, setIsAnonymous] = useState(false);
   const [message, setMessage] = useState('');
@@ -117,12 +123,26 @@ function SendWishModalBody({
   useEffect(() => {
     function onKeyDown(event: KeyboardEvent) {
       if (event.key === 'Escape') {
+        if (zoomOpen) {
+          setZoomOpen(false);
+          return;
+        }
         onClose();
       }
     }
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [onClose]);
+  }, [onClose, zoomOpen]);
+
+  useEffect(() => {
+    if (step !== 3) return;
+    const node = thumbRefs.current[cardTemplate];
+    node?.scrollIntoView({
+      behavior: 'smooth',
+      inline: 'center',
+      block: 'nearest',
+    });
+  }, [step, cardTemplate]);
 
   function toggleItem(itemId: TetItemId) {
     const meta = TET_ITEM_MAP[itemId];
@@ -133,6 +153,9 @@ function SendWishModalBody({
     setSelectedItems((prev) => {
       if (prev.includes(itemId)) {
         return prev.filter((id) => id !== itemId);
+      }
+      if (MAX_ITEMS_PER_WISH === 1) {
+        return [itemId];
       }
       if (prev.length >= MAX_ITEMS_PER_WISH) {
         return prev;
@@ -150,17 +173,49 @@ function SendWishModalBody({
     setStep(2);
   }
 
-  async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    setError(null);
-
+  function validateMessageFields(): boolean {
     if (!isAnonymous && senderName.trim().length === 0) {
       setError('Vui lòng nhập tên người gửi hoặc bật "Gửi ẩn danh".');
-      return;
+      return false;
     }
 
     if (message.trim().length < 2) {
       setError('Vui lòng viết vài lời chúc ấm áp nhé (tối thiểu 2 ký tự).');
+      return false;
+    }
+    return true;
+  }
+
+  function handleGoToCardStep() {
+    setError(null);
+    if (!validateMessageFields()) {
+      return;
+    }
+    setStep(3);
+  }
+
+  const activeTemplateIndex = Math.max(
+    0,
+    CARD_TEMPLATES.findIndex((tpl) => tpl.id === cardTemplate)
+  );
+  const activeTemplateMeta = CARD_TEMPLATES[activeTemplateIndex];
+  const displaySenderName = isAnonymous
+    ? 'Người chúc ẩn danh'
+    : senderName.trim();
+
+  function selectAdjacentTemplate(delta: -1 | 1) {
+    const nextIdx =
+      (activeTemplateIndex + delta + CARD_TEMPLATES.length) %
+      CARD_TEMPLATES.length;
+    setCardTemplate(CARD_TEMPLATES[nextIdx].id);
+  }
+
+  async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setError(null);
+
+    if (!validateMessageFields()) {
+      setStep(2);
       return;
     }
 
@@ -275,7 +330,7 @@ function SendWishModalBody({
       onClick={onClose}
     >
       <div
-        className="tet-glass animate-fade-up relative flex max-h-[90dvh] w-full max-w-2xl flex-col overflow-hidden rounded-3xl pb-[env(safe-area-inset-bottom)] sm:pb-0"
+        className="tet-glass animate-fade-up relative flex max-h-[92dvh] w-full max-w-2xl flex-col overflow-hidden rounded-3xl pb-[env(safe-area-inset-bottom)] sm:pb-0"
         onClick={(event) => event.stopPropagation()}
       >
         {/* Header */}
@@ -292,7 +347,12 @@ function SendWishModalBody({
                 Gửi lời chúc Tết
               </h2>
               <p className="text-xs text-[#d8bfc4]">
-                Bước {step} / 2 • Tới {houseTitle}
+                Bước {step} / 3 •{' '}
+                {step === 1
+                  ? 'Chọn quà Tết'
+                  : step === 2
+                    ? 'Viết lời chúc'
+                    : 'Chọn mẫu thiệp & xem trước'}
               </p>
             </div>
           </div>
@@ -340,6 +400,7 @@ function SendWishModalBody({
                     {items.map((item) => {
                       const isSelected = selectedItems.includes(item.id);
                       const isDisabled =
+                        MAX_ITEMS_PER_WISH > 1 &&
                         !isSelected &&
                         selectedItems.length >= MAX_ITEMS_PER_WISH;
                       return (
@@ -485,8 +546,8 @@ function SendWishModalBody({
               </div>
             </div>
           </>
-        ) : (
-          <form onSubmit={handleSubmit} className="flex min-h-0 flex-1 flex-col">
+        ) : step === 2 ? (
+          <div className="flex min-h-0 flex-1 flex-col">
             <div className="flex-1 space-y-5 overflow-y-auto px-5 py-5 sm:px-7">
               {/* Hidden honeypot */}
               <div
@@ -503,37 +564,6 @@ function SendWishModalBody({
                   value={honeypot}
                   onChange={(event) => setHoneypot(event.target.value)}
                 />
-              </div>
-
-              {/* Card Template */}
-              <div>
-                <p className="mb-2 text-sm font-medium text-[#f7e7d8]">
-                  Chọn mẫu thiệp Tết
-                </p>
-                <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-3">
-                  {CARD_TEMPLATES.map((tpl) => {
-                    const active = cardTemplate === tpl.id;
-                    return (
-                      <button
-                        key={tpl.id}
-                        type="button"
-                        onClick={() => setCardTemplate(tpl.id)}
-                        className={`cursor-pointer rounded-2xl border-2 p-3 text-left transition ${tpl.cardClass} ${
-                          active
-                            ? 'ring-2 ring-[#ffd98a] ring-offset-2 ring-offset-[#1c0d14]'
-                            : 'opacity-75 hover:opacity-100'
-                        }`}
-                      >
-                        <p className="font-serif text-sm font-bold leading-snug">
-                          {tpl.name}
-                        </p>
-                        <p className="mt-0.5 text-[11px] opacity-85">
-                          {tpl.subtitle}
-                        </p>
-                      </button>
-                    );
-                  })}
-                </div>
               </div>
 
               {/* Sender Name */}
@@ -582,7 +612,7 @@ function SendWishModalBody({
                 </div>
                 <textarea
                   id="wish-message-input"
-                  rows={4}
+                  rows={5}
                   maxLength={MAX_WISH_MESSAGE_LENGTH}
                   value={message}
                   onChange={(event) => setMessage(event.target.value)}
@@ -615,7 +645,7 @@ function SendWishModalBody({
                       Chỉ chủ nhà đọc được
                     </span>
                     <span className="block text-[11px] opacity-80">
-                      Riêng tư & ấm áp nhất
+                      Riêng tư &amp; ấm áp nhất
                     </span>
                   </span>
                 </button>
@@ -643,6 +673,136 @@ function SendWishModalBody({
             </div>
 
             <div className="border-t border-[#f5c16c]/18 bg-[#1c0c13]/90 px-5 py-4 sm:px-7">
+              {error && (
+                <p
+                  role="alert"
+                  className="mb-3 rounded-xl border border-rose-400/40 bg-rose-950/60 px-3.5 py-2 text-xs text-rose-100"
+                >
+                  {error}
+                </p>
+              )}
+              <div className="flex items-center justify-between gap-3">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setError(null);
+                    setStep(1);
+                  }}
+                  className="inline-flex cursor-pointer items-center gap-1.5 rounded-2xl border border-[#f5c16c]/25 px-4 py-3 text-sm font-medium text-[#f5dec9] transition hover:border-[#f5c16c]/55"
+                >
+                  <ArrowLeft className="h-4 w-4" />
+                  <span>Chọn lại quà</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={handleGoToCardStep}
+                  className="tet-btn-primary inline-flex flex-1 cursor-pointer items-center justify-center gap-2 rounded-2xl px-6 py-3 text-sm font-semibold sm:flex-none"
+                >
+                  <span>Chọn mẫu thiệp</span>
+                  <ArrowRight className="h-4 w-4" />
+                </button>
+              </div>
+            </div>
+          </div>
+        ) : (
+          <form onSubmit={handleSubmit} className="flex min-h-0 flex-1 flex-col">
+            {/* Live Preview Area */}
+            <div className="flex min-h-0 flex-1 flex-col items-center justify-center overflow-y-auto px-4 pt-3 pb-2 sm:px-7">
+              <div
+                className="relative mx-auto w-full"
+                style={{ maxWidth: 'min(290px, 72vw, calc(50dvh * 9 / 16))' }}
+              >
+                <TetGreetingCard
+                  templateId={cardTemplate}
+                  recipient={ownerName}
+                  message={message.trim()}
+                  senderName={displaySenderName}
+                  priority
+                  sizes="(max-width: 640px) 72vw, 300px"
+                />
+                <button
+                  type="button"
+                  onClick={() => setZoomOpen(true)}
+                  aria-label="Phóng to xem trước thiệp"
+                  className="absolute right-2 bottom-2 inline-flex cursor-pointer items-center gap-1 rounded-full border border-[#f5c16c]/50 bg-[#1a0a11]/80 px-2.5 py-1 text-[10px] font-semibold text-[#ffe3a3] backdrop-blur-md transition hover:border-[#f5c16c] hover:bg-[#2a111a]"
+                >
+                  <Maximize2 className="h-3 w-3" />
+                  <span>Xem lớn</span>
+                </button>
+              </div>
+
+              {/* Active Template Bar */}
+              <div className="mt-2.5 flex w-full max-w-sm items-center justify-between gap-2 rounded-full border border-[#f5c16c]/25 bg-[#1a0a11]/75 px-1.5 py-1">
+                <button
+                  type="button"
+                  onClick={() => selectAdjacentTemplate(-1)}
+                  aria-label="Mẫu thiệp trước"
+                  className="flex h-7 w-7 shrink-0 cursor-pointer items-center justify-center rounded-full text-[#ffd98a] transition hover:bg-[#f5c16c]/15"
+                >
+                  <ChevronLeft className="h-4 w-4" />
+                </button>
+                <div className="min-w-0 flex-1 text-center">
+                  <p className="truncate text-xs font-semibold text-[#fff6e5]">
+                    {activeTemplateMeta.name}
+                  </p>
+                  <p className="text-[10px] text-[#cbb0b6]">
+                    Mẫu {activeTemplateIndex + 1} / {CARD_TEMPLATES.length} • Chạm ảnh bên dưới để đổi
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => selectAdjacentTemplate(1)}
+                  aria-label="Mẫu thiệp tiếp theo"
+                  className="flex h-7 w-7 shrink-0 cursor-pointer items-center justify-center rounded-full text-[#ffd98a] transition hover:bg-[#f5c16c]/15"
+                >
+                  <ChevronRight className="h-4 w-4" />
+                </button>
+              </div>
+            </div>
+
+            {/* Horizontal Swipeable Card Thumbnail Picker */}
+            <div className="border-t border-[#f5c16c]/14 bg-[#16080e]/70 px-3 py-2.5 sm:px-5">
+              <div className="flex snap-x snap-mandatory gap-2 overflow-x-auto pb-1">
+                {CARD_TEMPLATES.map((tpl) => {
+                  const active = cardTemplate === tpl.id;
+                  return (
+                    <button
+                      key={tpl.id}
+                      ref={(el) => {
+                        thumbRefs.current[tpl.id] = el;
+                      }}
+                      type="button"
+                      onClick={() => setCardTemplate(tpl.id)}
+                      aria-label={`Chọn mẫu ${tpl.name}`}
+                      aria-pressed={active}
+                      className={`relative w-[56px] shrink-0 snap-center cursor-pointer overflow-hidden rounded-xl border-2 transition sm:w-[64px] ${
+                        active
+                          ? 'scale-[1.03] border-[#ffd98a] shadow-[0_0_16px_rgba(255,217,138,0.4)]'
+                          : 'border-[#f5c16c]/18 opacity-70 hover:border-[#f5c16c]/50 hover:opacity-100'
+                      }`}
+                    >
+                      <div className="relative aspect-[9/16] w-full">
+                        <Image
+                          src={tpl.imageSrc}
+                          alt={tpl.name}
+                          fill
+                          sizes="64px"
+                          className="object-fill"
+                        />
+                      </div>
+                      {active && (
+                        <span className="absolute top-1 right-1 flex h-4 w-4 items-center justify-center rounded-full bg-[#ffd98a] text-[#2b1118] shadow">
+                          <Check className="h-2.5 w-2.5 stroke-[3.5]" />
+                        </span>
+                      )}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            {/* Sticky Submit Footer */}
+            <div className="border-t border-[#f5c16c]/18 bg-[#1c0c13]/95 px-5 py-3.5 sm:px-7">
               {submitting ? (
                 <div className="mb-3">
                   <CuteTetLoader
@@ -671,32 +831,72 @@ function SendWishModalBody({
                   {error}
                 </p>
               )}
-              <div className="flex items-center justify-between gap-3">
+              <div className="flex items-center justify-between gap-2.5">
                 <button
                   type="button"
                   onClick={() => {
                     setError(null);
-                    setStep(1);
+                    setStep(2);
                   }}
                   disabled={submitting}
-                  className="inline-flex cursor-pointer items-center gap-1.5 rounded-2xl border border-[#f5c16c]/25 px-4 py-3 text-sm font-medium text-[#f5dec9] transition hover:border-[#f5c16c]/55"
+                  className="inline-flex shrink-0 cursor-pointer items-center gap-1.5 rounded-2xl border border-[#f5c16c]/25 px-3.5 py-3 text-sm font-medium text-[#f5dec9] transition hover:border-[#f5c16c]/55 sm:px-4"
                 >
                   <ArrowLeft className="h-4 w-4" />
-                  <span>Chọn lại đồ</span>
+                  <span className="hidden sm:inline">Sửa lời chúc</span>
+                  <span className="sm:hidden">Quay lại</span>
                 </button>
                 <button
                   type="submit"
                   disabled={submitting}
-                  className="tet-btn-primary inline-flex flex-1 cursor-pointer items-center justify-center gap-2 rounded-2xl px-6 py-3 text-sm font-semibold sm:flex-none"
+                  className="tet-btn-primary inline-flex flex-1 cursor-pointer items-center justify-center gap-2 rounded-2xl px-5 py-3 text-sm font-semibold sm:flex-none sm:px-6"
                 >
                   <Send className="h-4 w-4" />
                   <span>
-                    {submitting ? 'Đang gửi lời chúc...' : 'Gửi lời chúc & rút lì xì'}
+                    {submitting
+                      ? 'Đang gửi...'
+                      : 'Gửi lời chúc & rút lì xì'}
                   </span>
                 </button>
               </div>
             </div>
           </form>
+        )}
+
+        {/* Full-screen Tap-to-Zoom Card Preview Lightbox */}
+        {zoomOpen && step === 3 && (
+          <div
+            className="fixed inset-0 z-[60] flex flex-col items-center justify-center bg-black/90 p-4 backdrop-blur-md"
+            role="dialog"
+            aria-modal="true"
+            aria-label="Xem lớn thiệp chúc Tết"
+            onClick={() => setZoomOpen(false)}
+          >
+            <button
+              type="button"
+              onClick={() => setZoomOpen(false)}
+              aria-label="Đóng xem lớn"
+              className="absolute top-[max(1rem,env(safe-area-inset-top))] right-4 flex h-10 w-10 cursor-pointer items-center justify-center rounded-full border border-[#f5c16c]/45 bg-[#2a111a]/90 text-[#fff6e5]"
+            >
+              <X className="h-5 w-5" />
+            </button>
+            <div
+              className="w-full"
+              style={{ maxWidth: 'min(92vw, 400px, calc(84dvh * 9 / 16))' }}
+              onClick={(event) => event.stopPropagation()}
+            >
+              <TetGreetingCard
+                templateId={cardTemplate}
+                recipient={ownerName}
+                message={message.trim()}
+                senderName={displaySenderName}
+                priority
+                sizes="(max-width: 640px) 92vw, 400px"
+              />
+            </div>
+            <p className="mt-3 text-xs text-[#d8bfc4]">
+              Chạm ra ngoài để đóng • {activeTemplateMeta.name}
+            </p>
+          </div>
         )}
       </div>
     </div>

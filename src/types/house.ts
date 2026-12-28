@@ -1,11 +1,9 @@
+import type { CardTemplateId } from '@/lib/card-templates';
 import type { TetItemId } from '@/lib/tet-items';
 
 export type HouseTheme = 'bac' | 'nam' | 'xua';
 
-export type CardTemplate =
-  | 'do-truyen-thong'
-  | 'vang-hoang-gia'
-  | 'xuan-hoi-hoa';
+export type CardTemplate = CardTemplateId;
 
 export type CozyLevel = 0 | 1 | 2 | 3;
 

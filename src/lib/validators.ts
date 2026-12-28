@@ -14,16 +14,13 @@ import {
   normalizeOwnerCode,
   sanitizePlainText,
 } from '@/lib/security';
+import { ALL_CARD_TEMPLATE_IDS } from '@/lib/card-templates';
 import { TET_ITEM_IDS, TET_ITEM_MAP } from '@/lib/tet-items';
 
 const FUTURE_SKEW_TOLERANCE_MS = 5000;
 
 const houseThemeSchema = z.enum(['bac', 'nam', 'xua']);
-const cardTemplateSchema = z.enum([
-  'do-truyen-thong',
-  'vang-hoang-gia',
-  'xuan-hoi-hoa',
-]);
+const cardTemplateSchema = z.enum(ALL_CARD_TEMPLATE_IDS);
 
 export const createHouseSchema = z.object({
   ownerName: z

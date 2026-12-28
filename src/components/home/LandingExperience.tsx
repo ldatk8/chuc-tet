@@ -184,7 +184,7 @@ export function LandingExperience({
       </div>
 
       {/* Top minimal brand bar */}
-      <header className="relative z-10 mx-auto flex max-w-7xl items-center justify-between px-4 pt-5 pb-3 sm:px-6 lg:px-8">
+      <header className="relative z-30 mx-auto flex max-w-7xl items-center justify-between px-4 pt-5 pb-3 sm:px-6 lg:px-8">
         <div className="flex items-center gap-2.5">
           <div className="flex h-10 w-10 items-center justify-center rounded-2xl border border-[#f5c16c]/55 bg-[#d62828]/35 text-xl shadow-[0_0_24px_rgba(214,40,40,0.3)]">
             🏮

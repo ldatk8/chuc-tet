@@ -48,11 +48,11 @@ function resolveMetadataBase(): URL {
 
 export const metadata: Metadata = {
   metadataBase: resolveMetadataBase(),
-  title: 'Nhà Tết Sum Vầy — Gửi Lời Chúc Tết 3D Qua Link',
+  title: 'Nhà Tết Sum Vầy — Gửi lời chúc Tết ngay',
   description:
     'Tạo gian phòng khách Tết 3D ấm áp, chia sẻ link hoặc mã QR cho người thân bạn bè gửi lời chúc kèm đồ Tết, câu đối, mâm ngũ quả và bao lì xì nhân phẩm.',
   openGraph: {
-    title: 'Nhà Tết Sum Vầy — Gửi Lời Chúc Tết 3D Qua Link',
+    title: 'Nhà Tết Sum Vầy — Gửi lời chúc Tết ngay',
     description:
       'Ghé thăm phòng khách Tết 3D, treo lì xì lên cây đào/mai và gửi những lời chúc sum vầy đầu năm mới.',
     locale: 'vi_VN',

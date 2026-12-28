@@ -56,7 +56,7 @@ export function ShareModal({
       try {
         await navigator.share({
           title: houseTitle,
-          text: `Ghé thăm "${houseTitle}" và gửi lời chúc Tết 3D kèm bao lì xì nhân phẩm nhé!`,
+          text: `Ghé thăm "${houseTitle}" và gửi lời chúc Tết kèm bao lì xì nhân phẩm nhé!`,
           url: shareUrl,
         });
       } catch {

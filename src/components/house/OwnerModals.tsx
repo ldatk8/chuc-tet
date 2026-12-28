@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useState, useSyncExternalStore } from 'react';
 import {
   Check,
   Copy,
@@ -9,6 +9,7 @@ import {
   Link2,
   Lock,
   LogOut,
+  MessageCircle,
   Settings,
   Share2,
   ShieldAlert,
@@ -17,7 +18,11 @@ import {
 } from 'lucide-react';
 import { MAX_HOUSE_TITLE_LENGTH } from '@/lib/constants';
 import type { HouseTheme, PublicHouseDTO } from '@/types/house';
-import { downloadOwnerCodeBackup, THEME_OPTIONS } from './ui-meta';
+import {
+  buildOwnerCodeBackupText,
+  downloadOwnerCodeBackup,
+  THEME_OPTIONS,
+} from './ui-meta';
 
 interface OwnerSecretModalProps {
   open: boolean;
@@ -55,6 +60,24 @@ async function copyTextWithFallback(text: string): Promise<boolean> {
   }
 }
 
+function subscribeNoop(): () => void {
+  return () => {};
+}
+
+function getIsMobileDeviceSnapshot(): boolean {
+  if (typeof navigator === 'undefined' || typeof window === 'undefined') {
+    return false;
+  }
+  return (
+    /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent) ||
+    window.innerWidth < 640
+  );
+}
+
+function getIsMobileDeviceServerSnapshot(): boolean {
+  return false;
+}
+
 export function OwnerSecretModal({
   open,
   slug,
@@ -62,8 +85,15 @@ export function OwnerSecretModal({
   ownerCode,
   onContinue,
 }: OwnerSecretModalProps) {
+  const isMobile = useSyncExternalStore(
+    subscribeNoop,
+    getIsMobileDeviceSnapshot,
+    getIsMobileDeviceServerSnapshot
+  );
   const [copied, setCopied] = useState(false);
   const [downloaded, setDownloaded] = useState(false);
+  const [zaloSaved, setZaloSaved] = useState(false);
+  const [saveFeedback, setSaveFeedback] = useState<string | null>(null);
   const [hasSavedCode, setHasSavedCode] = useState(false);
   const [copiedLink, setCopiedLink] = useState(false);
   const [shareFeedback, setShareFeedback] = useState<string | null>(null);
@@ -94,6 +124,51 @@ export function OwnerSecretModal({
     setHasSavedCode(true);
   }
 
+  async function handleSaveToZalo() {
+    const origin =
+      typeof window !== 'undefined' ? window.location.origin : '';
+    const backupText = buildOwnerCodeBackupText({
+      slug,
+      houseTitle,
+      ownerCode,
+      origin,
+    });
+
+    await copyTextWithFallback(backupText);
+    setZaloSaved(true);
+    setHasSavedCode(true);
+
+    if (
+      typeof navigator !== 'undefined' &&
+      typeof navigator.share === 'function'
+    ) {
+      try {
+        await navigator.share({
+          title: `Mã chủ nhà — ${houseTitle}`,
+          text: backupText,
+        });
+        setSaveFeedback(
+          'Đã mở menu chia sẻ! Chọn Zalo → Cloud của tôi (My Documents) để lưu lại nhé.'
+        );
+        return;
+      } catch (err) {
+        if (err instanceof Error && err.name === 'AbortError') {
+          setSaveFeedback(
+            'Đã sao chép mã & link. Bạn có thể mở Zalo và dán vào Cloud của tôi (My Documents).'
+          );
+          return;
+        }
+      }
+    }
+
+    if (typeof window !== 'undefined') {
+      window.open('https://zalo.me', '_blank', 'noopener,noreferrer');
+    }
+    setSaveFeedback(
+      'Đã sao chép mã & link! Dán vào Cloud của tôi (My Documents) trong Zalo để lưu lại.'
+    );
+  }
+
   async function handleCopyLink() {
     setShareFeedback(null);
     const ok = await copyTextWithFallback(shareUrl);
@@ -115,7 +190,7 @@ export function OwnerSecretModal({
       try {
         await navigator.share({
           title: houseTitle,
-          text: `Ghé thăm "${houseTitle}" và gửi lời chúc Tết 3D kèm bao lì xì nhân phẩm nhé!`,
+          text: `Ghé thăm "${houseTitle}" và gửi lời chúc Tết kèm bao lì xì nhân phẩm nhé!`,
           url: shareUrl,
         });
         setShareFeedback('Đã mở hộp chia sẻ thành công!');
@@ -188,24 +263,53 @@ export function OwnerSecretModal({
             )}
           </button>
 
-          <button
-            type="button"
-            onClick={handleDownload}
-            className="flex cursor-pointer items-center justify-center gap-2 rounded-xl border border-[#f5c16c]/35 bg-[#3a1624]/80 px-3 py-2.5 text-sm font-medium text-[#fff6e5] transition hover:border-[#f5c16c]/70 hover:bg-[#491b2d]"
-          >
-            {downloaded ? (
-              <>
-                <Check className="h-4 w-4 text-emerald-300" />
-                <span>Đã tải .txt</span>
-              </>
-            ) : (
-              <>
-                <Download className="h-4 w-4 text-[#ffd98a]" />
-                <span>Tải file .txt</span>
-              </>
-            )}
-          </button>
+          {isMobile ? (
+            <button
+              type="button"
+              onClick={handleSaveToZalo}
+              className="flex cursor-pointer items-center justify-center gap-2 rounded-xl border border-[#f5c16c]/35 bg-[#3a1624]/80 px-3 py-2.5 text-sm font-medium text-[#fff6e5] transition hover:border-[#f5c16c]/70 hover:bg-[#491b2d]"
+            >
+              {zaloSaved ? (
+                <>
+                  <Check className="h-4 w-4 text-emerald-300" />
+                  <span>Đã mở Zalo</span>
+                </>
+              ) : (
+                <>
+                  <MessageCircle className="h-4 w-4 text-[#ffd98a]" />
+                  <span>Lưu vào Zalo</span>
+                </>
+              )}
+            </button>
+          ) : (
+            <button
+              type="button"
+              onClick={handleDownload}
+              className="flex cursor-pointer items-center justify-center gap-2 rounded-xl border border-[#f5c16c]/35 bg-[#3a1624]/80 px-3 py-2.5 text-sm font-medium text-[#fff6e5] transition hover:border-[#f5c16c]/70 hover:bg-[#491b2d]"
+            >
+              {downloaded ? (
+                <>
+                  <Check className="h-4 w-4 text-emerald-300" />
+                  <span>Đã tải .txt</span>
+                </>
+              ) : (
+                <>
+                  <Download className="h-4 w-4 text-[#ffd98a]" />
+                  <span>Tải file .txt</span>
+                </>
+              )}
+            </button>
+          )}
         </div>
+
+        {saveFeedback && (
+          <p
+            role="status"
+            className="mb-4 rounded-xl border border-sky-300/30 bg-sky-950/50 px-3 py-2 text-center text-[11px] leading-relaxed font-medium text-sky-100"
+          >
+            {saveFeedback}
+          </p>
+        )}
 
         {hasSavedCode && (
           <div className="animate-fade-up mb-4 rounded-2xl border border-[#ffd98a]/55 bg-gradient-to-br from-[#3b1520]/90 to-[#230c14]/90 p-4">
@@ -275,7 +379,10 @@ export function OwnerSecretModal({
             <Copy className="h-4 w-4 shrink-0 text-[#ffd98a]" />
             <span>
               Bấm <strong className="text-[#fff6e5]">Sao chép mã</strong> hoặc{' '}
-              <strong className="text-[#fff6e5]">Tải file .txt</strong> để mở
+              <strong className="text-[#fff6e5]">
+                {isMobile ? 'Lưu vào Zalo' : 'Tải file .txt'}
+              </strong>{' '}
+              để mở
               link chia sẻ &amp; vào phòng
             </span>
           </div>

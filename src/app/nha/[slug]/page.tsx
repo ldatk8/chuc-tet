@@ -18,7 +18,7 @@ export async function generateMetadata({
 }): Promise<Metadata> {
   const { slug } = await params;
 
-  const fallbackTitle = 'Ghé thăm Nhà Tết Sum Vầy — Gửi lời chúc Tết 3D';
+  const fallbackTitle = 'Ghé thăm Nhà Tết Sum Vầy — Gửi lời chúc Tết ngay';
   const fallbackDescription =
     'Bước vào gian phòng khách Tết 3D ấm áp, đặt món đồ Tết, treo lì xì lên cây đào/mai và rút bao lì xì nhân phẩm đầu năm.';
 
@@ -56,7 +56,7 @@ export async function generateMetadata({
     : fallbackTitle;
   const description =
     houseTitle && ownerName
-      ? `Ghé thăm ${houseTitle} của ${ownerName} (${wishCount} lời chúc sum vầy), gửi lời chúc Tết 3D và rút bao lì xì nhân phẩm đầu năm!`
+      ? `Ghé thăm ${houseTitle} của ${ownerName} (${wishCount} lời chúc sum vầy), gửi lời chúc Tết và rút bao lì xì nhân phẩm đầu năm!`
       : fallbackDescription;
 
   return {

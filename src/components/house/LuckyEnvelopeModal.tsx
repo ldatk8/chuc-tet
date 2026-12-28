@@ -91,8 +91,9 @@ function LuckyEnvelopeModalBody({
 
   const rarityMeta = RARITY_META[luckyMoney.rarity];
   const cardMeta =
-    CARD_TEMPLATE_MAP[recentWish?.cardTemplate ?? 'do-truyen-thong'];
-  const isLightGoldCard = recentWish?.cardTemplate === 'vang-hoang-gia';
+    CARD_TEMPLATE_MAP[recentWish?.cardTemplate ?? 'thiep-01'] ??
+    CARD_TEMPLATE_MAP['thiep-01'];
+  const isLightGoldCard = false;
 
   return (
     <div

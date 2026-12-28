@@ -651,7 +651,7 @@ export function HouseExperience({
         <SendWishModal
           open={sendOpen}
           slug={house.slug}
-          houseTitle={house.title}
+          ownerName={house.ownerName}
           takenFixedItems={takenFixedItems}
           onClose={() => setSendOpen(false)}
           onSuccess={handleWishCreated}

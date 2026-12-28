@@ -4,6 +4,7 @@ import {
   MIN_ITEMS_PER_WISH,
   SLOTS_PER_PAGE,
 } from '@/lib/constants';
+import { ALL_CARD_TEMPLATE_IDS } from '@/lib/card-templates';
 import { TET_ITEM_IDS, type TetItemId } from '@/lib/tet-items';
 import type { CardTemplate } from '@/types/house';
 
@@ -27,11 +28,7 @@ export interface IWish {
   updatedAt: Date;
 }
 
-const CARD_TEMPLATES: readonly CardTemplate[] = [
-  'do-truyen-thong',
-  'vang-hoang-gia',
-  'xuan-hoi-hoa',
-];
+const CARD_TEMPLATES: readonly CardTemplate[] = ALL_CARD_TEMPLATE_IDS;
 
 const SLOT_KEY_REGEX = /^\d+:\d+$/;
 
@@ -89,7 +86,10 @@ const WishSchema = new Schema<IWish>(
           Array.isArray(value) &&
           value.length >= MIN_ITEMS_PER_WISH &&
           value.length <= MAX_ITEMS_PER_WISH,
-        message: `Mỗi lời chúc cần từ ${MIN_ITEMS_PER_WISH} đến ${MAX_ITEMS_PER_WISH} vật phẩm.`,
+        message:
+          MIN_ITEMS_PER_WISH === MAX_ITEMS_PER_WISH
+            ? `Mỗi lời chúc cần đúng ${MAX_ITEMS_PER_WISH} vật phẩm.`
+            : `Mỗi lời chúc cần từ ${MIN_ITEMS_PER_WISH} đến ${MAX_ITEMS_PER_WISH} vật phẩm.`,
       },
     },
     slotKeys: {
@@ -108,7 +108,7 @@ const WishSchema = new Schema<IWish>(
       type: String,
       enum: CARD_TEMPLATES,
       required: true,
-      default: 'do-truyen-thong',
+      default: 'thiep-01',
     },
     message: {
       type: String,

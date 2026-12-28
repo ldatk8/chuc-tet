@@ -1,3 +1,4 @@
+Always prioritize optimizing for your phone.
 <!-- BEGIN:nextjs-agent-rules -->
 
 ## This is NOT the Next.js you know

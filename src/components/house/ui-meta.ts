@@ -1,10 +1,14 @@
 import type {
-  CardTemplate,
   CozyLevel,
   HouseTheme,
   LuckyMoneyResult,
   SlotGroup,
 } from '@/types/house';
+export {
+  CARD_TEMPLATES,
+  CARD_TEMPLATE_MAP,
+  type CardTemplateMeta,
+} from '@/lib/card-templates';
 
 export interface ThemeMeta {
   id: HouseTheme;
@@ -80,55 +84,6 @@ export const COZY_META: Record<CozyLevel, CozyMeta> = {
     shortLabel: 'Đại gia đình sum vầy',
     hint: 'Gian phòng đã đầy ắp hơi ấm và tiếng cười Tết!',
   },
-};
-
-export interface CardTemplateMeta {
-  id: CardTemplate;
-  name: string;
-  subtitle: string;
-  cardClass: string;
-  accentText: string;
-  dividerClass: string;
-  badgeClass: string;
-}
-
-export const CARD_TEMPLATES: readonly CardTemplateMeta[] = [
-  {
-    id: 'do-truyen-thong',
-    name: 'Đỏ truyền thống',
-    subtitle: 'Son đỏ viền vàng cát tường',
-    cardClass:
-      'bg-gradient-to-br from-[#7e1118] via-[#a31921] to-[#590b10] border-[#f5c16c]/70 text-[#fff6e5]',
-    accentText: 'text-[#ffd98a]',
-    dividerClass: 'border-[#f5c16c]/35',
-    badgeClass: 'bg-[#f5c16c]/15 text-[#ffe3a3] border-[#f5c16c]/40',
-  },
-  {
-    id: 'vang-hoang-gia',
-    name: 'Vàng hoàng gia',
-    subtitle: 'Ánh kim lộng lẫy chúc phát tài',
-    cardClass:
-      'bg-gradient-to-br from-[#fff3cf] via-[#f6df9d] to-[#e6c26c] border-[#9e6618]/55 text-[#3a1d11]',
-    accentText: 'text-[#8c1d1e]',
-    dividerClass: 'border-[#9e6618]/30',
-    badgeClass: 'bg-[#8c1d1e]/10 text-[#7d1519] border-[#8c1d1e]/30',
-  },
-  {
-    id: 'xuan-hoi-hoa',
-    name: 'Xuân hội họa',
-    subtitle: 'Hồng đào thanh tao dịu mắt',
-    cardClass:
-      'bg-gradient-to-br from-[#3c192b] via-[#5c233a] to-[#2e1422] border-[#f6b2c5]/60 text-[#fff2f6]',
-    accentText: 'text-[#ffc8d7]',
-    dividerClass: 'border-[#f6b2c5]/30',
-    badgeClass: 'bg-[#f6b2c5]/15 text-[#ffdce6] border-[#f6b2c5]/40',
-  },
-];
-
-export const CARD_TEMPLATE_MAP: Record<CardTemplate, CardTemplateMeta> = {
-  'do-truyen-thong': CARD_TEMPLATES[0],
-  'vang-hoang-gia': CARD_TEMPLATES[1],
-  'xuan-hoi-hoa': CARD_TEMPLATES[2],
 };
 
 export interface SlotGroupMeta {
@@ -224,14 +179,14 @@ export function getCountdownParts(targetIso: string, nowMs: number): CountdownPa
   return { days, hours, minutes, seconds, isUnlocked: false };
 }
 
-export function downloadOwnerCodeBackup(params: {
+export function buildOwnerCodeBackupText(params: {
   slug: string;
   houseTitle: string;
   ownerCode: string;
   origin: string;
-}): void {
+}): string {
   const url = `${params.origin}/nha/${params.slug}`;
-  const content = [
+  return [
     '=== NHÀ TẾT SUM VẦY — MÃ QUẢN LÝ CHỦ NHÀ ===',
     '',
     `Tên gian phòng: ${params.houseTitle}`,
@@ -245,6 +200,15 @@ export function downloadOwnerCodeBackup(params: {
     '',
     'Chúc bạn và gia đình một năm mới An Khang Thịnh Vượng!',
   ].join('\n');
+}
+
+export function downloadOwnerCodeBackup(params: {
+  slug: string;
+  houseTitle: string;
+  ownerCode: string;
+  origin: string;
+}): void {
+  const content = buildOwnerCodeBackupText(params);
 
   const blob = new Blob([content], { type: 'text/plain;charset=utf-8' });
   const objectUrl = URL.createObjectURL(blob);

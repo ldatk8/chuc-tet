@@ -148,18 +148,18 @@ describe('createWishSchema', () => {
     }
   });
 
-  it('accepts 1 or 2 valid Tết items and rejects 0 or 3 items', () => {
+  it('accepts exactly 1 valid Tết item and rejects 0 or 2+ items', () => {
     const oneItem = createWishSchema.safeParse({
       ...baseValidWish(),
       itemTypes: ['banh-chung'],
     });
     expect(oneItem.success).toBe(true);
 
-    const twoItems = createWishSchema.safeParse({
+    const oneTreeItem = createWishSchema.safeParse({
       ...baseValidWish(),
-      itemTypes: ['mam-ngu-qua-bac', 'ong-ba-quay-quan'],
+      itemTypes: ['bao-li-xi'],
     });
-    expect(twoItems.success).toBe(true);
+    expect(oneTreeItem.success).toBe(true);
 
     const zeroItems = createWishSchema.safeParse({
       ...baseValidWish(),
@@ -167,25 +167,17 @@ describe('createWishSchema', () => {
     });
     expect(zeroItems.success).toBe(false);
 
-    const threeItems = createWishSchema.safeParse({
+    const twoItems = createWishSchema.safeParse({
       ...baseValidWish(),
-      itemTypes: ['banh-chung', 'banh-tet', 'dua-hau-do'],
+      itemTypes: ['mam-ngu-qua-bac', 'ong-ba-quay-quan'],
     });
-    expect(threeItems.success).toBe(false);
-  });
-
-  it('rejects duplicate fixed items within the same wish while allowing duplicate tree ornaments', () => {
-    const dupFixed = createWishSchema.safeParse({
-      ...baseValidWish(),
-      itemTypes: ['ong-ba-quay-quan', 'ong-ba-quay-quan'],
-    });
-    expect(dupFixed.success).toBe(false);
+    expect(twoItems.success).toBe(false);
 
     const dupTree = createWishSchema.safeParse({
       ...baseValidWish(),
       itemTypes: ['bao-li-xi', 'bao-li-xi'],
     });
-    expect(dupTree.success).toBe(true);
+    expect(dupTree.success).toBe(false);
   });
 
   it('rejects wishes containing blocked phishing URLs', () => {
