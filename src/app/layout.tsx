@@ -48,15 +48,29 @@ function resolveMetadataBase(): URL {
 
 export const metadata: Metadata = {
   metadataBase: resolveMetadataBase(),
-  title: 'Nhà Tết Sum Vầy — Gửi lời chúc Tết ngay',
-  description:
-    'Tạo gian phòng khách Tết 3D ấm áp, chia sẻ link hoặc mã QR cho người thân bạn bè gửi lời chúc kèm đồ Tết, câu đối, mâm ngũ quả và bao lì xì nhân phẩm.',
+  title: 'Nhà Tết Sum Vầy — Vào chúc Tết ngay',
+  description: 'Vào chúc Tết ngay',
   openGraph: {
-    title: 'Nhà Tết Sum Vầy — Gửi lời chúc Tết ngay',
-    description:
-      'Ghé thăm phòng khách Tết 3D, treo lì xì lên cây đào/mai và gửi những lời chúc sum vầy đầu năm mới.',
+    title: 'Nhà Tết Sum Vầy — Vào chúc Tết ngay',
+    description: 'Vào chúc Tết ngay',
+    siteName: 'Nhà Tết Sum Vầy',
     locale: 'vi_VN',
     type: 'website',
+    images: [
+      {
+        url: '/preview-room-v2.jpg',
+        width: 1344,
+        height: 756,
+        alt: 'Nhà Tết Sum Vầy',
+        type: 'image/jpeg',
+      },
+    ],
+  },
+  twitter: {
+    card: 'summary_large_image',
+    title: 'Nhà Tết Sum Vầy — Vào chúc Tết ngay',
+    description: 'Vào chúc Tết ngay',
+    images: ['/preview-room-v2.jpg'],
   },
 };
 

@@ -1,12 +1,13 @@
-import { NextResponse } from 'next/server';
-import { checkIsHouseOwner } from '@/lib/auth';
+import { after, NextResponse } from 'next/server';
+import { checkIsHouseOwnerWithCookie } from '@/lib/auth';
 import { computeCozyLevel, serializeWishForViewer } from '@/lib/dal';
+import { resolveEffectiveUnlockAt } from '@/lib/giao-thua';
 import { connectDB } from '@/lib/db';
-import { invalidateHouseCache } from '@/lib/house-cache';
+import { getCachedHouseSnapshot, invalidateHouseCache } from '@/lib/house-cache';
 import { drawFunLuckyMoney } from '@/lib/lucky-money';
 import { enforceRateLimit } from '@/lib/rate-limit';
 import { allocateWishSlots, getTakenFixedItems } from '@/lib/room-slots';
-import { verifyCsrfOrigin } from '@/lib/security';
+import { getOwnerSessionFromCookie, verifyCsrfOrigin } from '@/lib/security';
 import { TET_ITEM_MAP } from '@/lib/tet-items';
 import { createWishSchema } from '@/lib/validators';
 import { House } from '@/models/House';
@@ -65,13 +66,17 @@ export async function POST(
   }
 
   try {
-    const rate = await enforceRateLimit({
-      req,
-      action: 'create-wish',
-      scope: slug,
-      limit: 8,
-      windowMs: WISH_WINDOW_MS,
-    });
+    const [rate, house, ownerCookie] = await Promise.all([
+      enforceRateLimit({
+        req,
+        action: 'create-wish',
+        scope: slug,
+        limit: 8,
+        windowMs: WISH_WINDOW_MS,
+      }),
+      connectDB().then(() => House.findOne({ slug }).lean()),
+      getOwnerSessionFromCookie(),
+    ]);
     if (!rate.allowed) {
       return NextResponse.json(
         {
@@ -84,9 +89,6 @@ export async function POST(
       );
     }
 
-    await connectDB();
-
-    const house = await House.findOne({ slug }).lean();
     if (!house) {
       return NextResponse.json(
         { error: 'Không tìm thấy Nhà Tết này.' },
@@ -94,10 +96,14 @@ export async function POST(
       );
     }
 
-    const isOwner = await checkIsHouseOwner({
-      slug: house.slug,
-      ownerGoogleSub: house.ownerGoogleSub,
-    });
+    const isOwner = await checkIsHouseOwnerWithCookie(
+      {
+        slug: house.slug,
+        ownerGoogleSub: house.ownerGoogleSub,
+        ownerCodeVersion: house.ownerCodeVersion,
+      },
+      ownerCookie
+    );
     if (isOwner) {
       return NextResponse.json(
         {
@@ -189,10 +195,17 @@ export async function POST(
     const wishDto = serializeWishForViewer(createdWish, {
       isOwner: false,
       lockUntilGiaoThua: true,
-      unlockAt: new Date(house.unlockAt),
+      unlockAt: resolveEffectiveUnlockAt(house.unlockAt),
     });
 
     invalidateHouseCache(slug);
+    after(async () => {
+      try {
+        await getCachedHouseSnapshot(slug);
+      } catch {
+        // Best-effort background cache refresh after wish creation.
+      }
+    });
 
     return NextResponse.json(
       {

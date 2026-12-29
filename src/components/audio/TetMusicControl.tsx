@@ -1,4 +1,4 @@
-﻿'use client';
+'use client';
 
 import { useEffect, useRef, useState } from 'react';
 import {
@@ -22,6 +22,7 @@ export function TetMusicControl() {
     selectTrack,
     playNextRandom,
     setVolume,
+    warmTrack,
   } = useTetMusic();
 
   const [menuOpen, setMenuOpen] = useState(false);
@@ -67,6 +68,8 @@ export function TetMusicControl() {
       >
         <button
           type="button"
+          onPointerEnter={() => warmTrack()}
+          onTouchStart={() => warmTrack()}
           onClick={toggle}
           aria-pressed={isPlaying}
           aria-label={isPlaying ? 'Tạm dừng nhạc nền' : 'Phát nhạc nền Tết'}
@@ -102,6 +105,8 @@ export function TetMusicControl() {
 
         <button
           type="button"
+          onPointerEnter={() => warmTrack()}
+          onTouchStart={() => warmTrack()}
           onClick={() => setMenuOpen((prev) => !prev)}
           aria-label="Chọn bài nhạc Tết"
           aria-expanded={menuOpen}
@@ -119,7 +124,7 @@ export function TetMusicControl() {
         <div
           role="menu"
           aria-label="Chọn bài nhạc Tết"
-          className="animate-fade-up absolute right-0 z-50 mt-2 w-72 rounded-2xl border border-[#f5c16c]/40 bg-[#1d0b14]/95 p-2.5 shadow-[0_24px_60px_rgba(0,0,0,0.72)] backdrop-blur-xl"
+          className="animate-fade-up fixed inset-x-3 top-[max(4.1rem,calc(env(safe-area-inset-top)+3.6rem))] z-50 mx-auto w-auto max-w-sm rounded-2xl border border-[#f5c16c]/40 bg-[#1d0b14]/95 p-2.5 shadow-[0_24px_60px_rgba(0,0,0,0.72)] backdrop-blur-xl sm:absolute sm:inset-x-auto sm:top-auto sm:right-0 sm:mx-0 sm:mt-2 sm:w-72 sm:max-w-none"
         >
           <div className="mb-1.5 flex items-center justify-between gap-2 px-2 py-1">
             <span className="inline-flex items-center gap-1.5 text-[11px] font-bold tracking-wider text-[#ffd98a] uppercase">
@@ -148,6 +153,9 @@ export function TetMusicControl() {
                   key={track.id}
                   type="button"
                   role="menuitem"
+                  onPointerEnter={() => warmTrack(track.id)}
+                  onTouchStart={() => warmTrack(track.id)}
+                  onFocus={() => warmTrack(track.id)}
                   onClick={() => {
                     selectTrack(track.id);
                     setMenuOpen(false);

@@ -1,6 +1,7 @@
-import { NextResponse } from 'next/server';
-import { checkIsHouseOwner, isGoogleAuthConfigured } from '@/lib/auth';
+import { after, NextResponse } from 'next/server';
+import { checkIsHouseOwnerWithCookie, isGoogleAuthConfigured } from '@/lib/auth';
 import { serializeHouseForViewer, serializeWishForViewer } from '@/lib/dal';
+import { resolveEffectiveUnlockAt } from '@/lib/giao-thua';
 import { connectDB } from '@/lib/db';
 import {
   getCachedHouseSnapshot,
@@ -8,7 +9,7 @@ import {
 } from '@/lib/house-cache';
 import { enforceRateLimit } from '@/lib/rate-limit';
 import { computeTotalPages } from '@/lib/room-slots';
-import { verifyCsrfOrigin } from '@/lib/security';
+import { getOwnerSessionFromCookie, verifyCsrfOrigin } from '@/lib/security';
 import { updateHouseSchema } from '@/lib/validators';
 import { House, type IHouse } from '@/models/House';
 import { Wish } from '@/models/Wish';
@@ -29,7 +30,10 @@ export async function GET(
   }
 
   try {
-    const snapshot = await getCachedHouseSnapshot(slug);
+    const [snapshot, ownerCookie] = await Promise.all([
+      getCachedHouseSnapshot(slug),
+      getOwnerSessionFromCookie(),
+    ]);
     if (!snapshot) {
       return NextResponse.json(
         { error: 'Không tìm thấy Nhà Tết này.' },
@@ -38,16 +42,20 @@ export async function GET(
     }
 
     const { house, wishes } = snapshot;
-    const isOwner = await checkIsHouseOwner({
-      slug: house.slug,
-      ownerGoogleSub: house.ownerGoogleSub,
-    });
+    const isOwner = await checkIsHouseOwnerWithCookie(
+      {
+        slug: house.slug,
+        ownerGoogleSub: house.ownerGoogleSub,
+        ownerCodeVersion: house.ownerCodeVersion,
+      },
+      ownerCookie
+    );
 
     const totalPages = computeTotalPages(wishes);
     const now = new Date();
-    const unlockAt = new Date(house.unlockAt);
+    const unlockAt = resolveEffectiveUnlockAt(house.unlockAt, now);
 
-    const houseDto = serializeHouseForViewer(house, {
+    const houseDto = serializeHouseForViewer({ ...house, unlockAt }, {
       isOwner,
       totalPages,
       googleAuthEnabled: isGoogleAuthConfigured(),
@@ -119,13 +127,17 @@ export async function PATCH(
   }
 
   try {
-    const rate = await enforceRateLimit({
-      req,
-      action: 'update-house',
-      scope: slug,
-      limit: 30,
-      windowMs: PATCH_WINDOW_MS,
-    });
+    const [rate, house, ownerCookie] = await Promise.all([
+      enforceRateLimit({
+        req,
+        action: 'update-house',
+        scope: slug,
+        limit: 30,
+        windowMs: PATCH_WINDOW_MS,
+      }),
+      connectDB().then(() => House.findOne({ slug }).lean()),
+      getOwnerSessionFromCookie(),
+    ]);
     if (!rate.allowed) {
       return NextResponse.json(
         { error: 'Bạn thao tác quá nhanh, vui lòng thử lại sau ít phút.' },
@@ -136,9 +148,6 @@ export async function PATCH(
       );
     }
 
-    await connectDB();
-
-    const house = await House.findOne({ slug }).lean();
     if (!house) {
       return NextResponse.json(
         { error: 'Không tìm thấy Nhà Tết này.' },
@@ -146,7 +155,7 @@ export async function PATCH(
       );
     }
 
-    const isOwner = await checkIsHouseOwner(house);
+    const isOwner = await checkIsHouseOwnerWithCookie(house, ownerCookie);
     if (!isOwner) {
       return NextResponse.json(
         { error: 'Bạn không có quyền chỉnh sửa Nhà Tết này.' },
@@ -168,14 +177,19 @@ export async function PATCH(
       updates.isAcceptingWishes = parsed.data.isAcceptingWishes;
     }
 
-    const updated =
-      Object.keys(updates).length > 0
-        ? await House.findByIdAndUpdate(
+    const hasUpdates = Object.keys(updates).length > 0;
+    const [updated, wishPages] = await Promise.all([
+      hasUpdates
+        ? House.findByIdAndUpdate(
             house._id,
             { $set: updates },
             { new: true, runValidators: true }
           ).lean()
-        : house;
+        : Promise.resolve(house),
+      Wish.find({ houseId: house._id })
+        .select({ placements: 1, _id: 0 })
+        .lean(),
+    ]);
 
     if (!updated) {
       return NextResponse.json(
@@ -183,18 +197,21 @@ export async function PATCH(
         { status: 404 }
       );
     }
-
-    const wishPages = await Wish.find({ houseId: house._id })
-      .select({ placements: 1, _id: 0 })
-      .lean();
     const totalPages = computeTotalPages(wishPages);
 
-    if (Object.keys(updates).length > 0) {
+    if (hasUpdates) {
       invalidateHouseCache(slug);
+      after(async () => {
+        try {
+          await getCachedHouseSnapshot(slug);
+        } catch {
+          // Best-effort background cache refresh.
+        }
+      });
     }
 
     return NextResponse.json({
-      house: serializeHouseForViewer(updated, {
+      house: serializeHouseForViewer({ ...updated, unlockAt: resolveEffectiveUnlockAt(updated.unlockAt) }, {
         isOwner: true,
         totalPages,
         googleAuthEnabled: isGoogleAuthConfigured(),

@@ -1,8 +1,10 @@
 'use client';
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import dynamic from 'next/dynamic';
 import Link from 'next/link';
 import {
+  Camera,
   ChevronLeft,
   ChevronRight,
   Gift,
@@ -11,15 +13,23 @@ import {
   KeyRound,
   List,
   Lock,
-  Play,
   Settings,
   Share2,
   Sparkles,
-  Square,
   X,
 } from 'lucide-react';
 import { TetMusicControl } from '@/components/audio/TetMusicControl';
 import { LivingRoomViewport } from '@/components/room3d/LivingRoomViewport';
+import {
+  CAMERA_PRESET_OPTIONS,
+  type CameraPresetId,
+  type RoomSnapshotCaptureFn,
+  type RoomSnapshotResult,
+} from '@/components/room3d/types';
+import {
+  createDemoGiaoThuaWishes,
+  preloadGiaoThuaAssets,
+} from '@/lib/giao-thua';
 import { TET_ITEM_MAP } from '@/lib/tet-items';
 import { computeTotalPages, getTakenFixedItems } from '@/lib/room-slots';
 import type {
@@ -28,12 +38,40 @@ import type {
   PublicHouseDTO,
   PublicWishDTO,
 } from '@/types/house';
-import { LuckyEnvelopeModal } from './LuckyEnvelopeModal';
-import { OwnerLoginModal, OwnerSettingsModal } from './OwnerModals';
-import { ReadWishModal } from './ReadWishModal';
-import { SendWishModal } from './SendWishModal';
-import { ShareModal } from './ShareModal';
-import { COZY_META, formatVietnameseDate, THEME_MAP } from './ui-meta';
+import type {
+  CinemaInitialPhase,
+  CinemaMode,
+} from './GiaoThuaCinemaModal';
+import {
+  READ_CARD_SIZES,
+  SEND_CARD_PREVIEW_SIZES,
+  preloadCardTemplateImage,
+  preloadGiaoThuaCinemaModal,
+  preloadOwnerLoginModal,
+  preloadOwnerSettingsModal,
+  preloadReadWishModal,
+  preloadSendWishModal,
+  preloadShareModal,
+  preloadWishCardsForPage,
+  scheduleBackgroundTask,
+} from '@/lib/predictive-preload';
+
+const SendWishModal = dynamic(() => import('./SendWishModal'), { ssr: false });
+const LuckyEnvelopeModal = dynamic(() => import('./LuckyEnvelopeModal'), {
+  ssr: false,
+});
+const ReadWishModal = dynamic(() => import('./ReadWishModal'), { ssr: false });
+const ShareModal = dynamic(() => import('./ShareModal'), { ssr: false });
+const OwnerLoginModal = dynamic(() => import('./OwnerLoginModal'), {
+  ssr: false,
+});
+const OwnerSettingsModal = dynamic(() => import('./OwnerSettingsModal'), {
+  ssr: false,
+});
+const GiaoThuaCinemaModal = dynamic(() => import('./GiaoThuaCinemaModal'), {
+  ssr: false,
+});
+import { formatVietnameseDate } from './ui-meta';
 
 interface HouseExperienceProps {
   initialHouse: PublicHouseDTO;
@@ -47,6 +85,7 @@ export function HouseExperience({
   const [house, setHouse] = useState<PublicHouseDTO>(initialHouse);
   const [wishes, setWishes] = useState<PublicWishDTO[]>(initialWishes);
   const [activePage, setActivePage] = useState<number>(0);
+  const [cameraPreset, setCameraPreset] = useState<CameraPresetId>('overview');
 
   // Modals & drawers
   const [sendOpen, setSendOpen] = useState(false);
@@ -59,53 +98,40 @@ export function HouseExperience({
   const [recentWish, setRecentWish] = useState<PublicWishDTO | null>(null);
   const [luckyOpen, setLuckyOpen] = useState(false);
 
-  // Replay mode
-  const [replayVisibleCount, setReplayVisibleCount] = useState<number | null>(
+  // Giao thừa Cinema & Poster Studio state
+  const [cinemaOpen, setCinemaOpen] = useState(false);
+  const [cinemaMode, setCinemaMode] = useState<CinemaMode>('live');
+  const [cinemaInitialPhase, setCinemaInitialPhase] =
+    useState<CinemaInitialPhase>('countdown');
+  const [cinemaLiveTargetMs, setCinemaLiveTargetMs] = useState<number | null>(
     null
   );
-  const replayTimerRef = useRef<ReturnType<typeof setInterval> | null>(null);
+  const [roomSnapshot, setRoomSnapshot] = useState<RoomSnapshotResult | null>(
+    null
+  );
+  const [isSyncingUnlockedData, setIsSyncingUnlockedData] = useState(false);
+  const [approachingSeconds, setApproachingSeconds] = useState<number | null>(
+    null
+  );
 
-  // Track whether Giao thừa has passed (hydration-safe)
-  const [isAfterGiaoThua, setIsAfterGiaoThua] = useState(false);
+  const captureSnapshotRef = useRef<RoomSnapshotCaptureFn | null>(null);
+  const autoOpenedUnlockRef = useRef<string | null>(null);
+  const midnightSyncedUnlockRef = useRef<string | null>(null);
+  const wishesRef = useRef<PublicWishDTO[]>(wishes);
 
   useEffect(() => {
-    const unlockMs = new Date(house.unlockAt).getTime();
-    if (Number.isNaN(unlockMs)) {
-      return;
-    }
+    wishesRef.current = wishes;
+  }, [wishes]);
 
-    const checkUnlock = () => {
-      const unlocked = Date.now() >= unlockMs;
-      setIsAfterGiaoThua(unlocked);
-      return unlocked;
-    };
+  const handleSnapshotReady = useCallback(
+    (capture: RoomSnapshotCaptureFn | null) => {
+      captureSnapshotRef.current = capture;
+    },
+    []
+  );
 
-    const initialTimer = window.setTimeout(() => {
-      if (checkUnlock()) {
-        window.clearInterval(intervalId);
-      }
-    }, 0);
-
-    const remainingMs = Math.max(0, unlockMs - Date.now());
-    const exactTimer =
-      remainingMs > 0 && remainingMs <= 2_147_483_647
-        ? window.setTimeout(checkUnlock, remainingMs + 50)
-        : null;
-
-    const intervalId = window.setInterval(() => {
-      if (checkUnlock()) {
-        window.clearInterval(intervalId);
-      }
-    }, 30_000);
-
-    return () => {
-      window.clearTimeout(initialTimer);
-      if (exactTimer !== null) {
-        window.clearTimeout(exactTimer);
-      }
-      window.clearInterval(intervalId);
-    };
-  }, [house.unlockAt]);
+  // Track whether Giao thừa has passed (hydration-safe) + approaching 15s window
+  const [isAfterGiaoThua, setIsAfterGiaoThua] = useState(false);
 
   // Toast feedback
   const [toast, setToast] = useState<string | null>(null);
@@ -124,8 +150,6 @@ export function HouseExperience({
     [wishes, selectedWishId]
   );
 
-  const cozyMeta = COZY_META[house.cozyLevel];
-  const themeMeta = THEME_MAP[house.theme];
 
   const showToast = useCallback((text: string) => {
     setToast(text);
@@ -134,53 +158,33 @@ export function HouseExperience({
     }, 3200);
   }, []);
 
-  // Cleanup replay interval on unmount
-  useEffect(() => {
-    return () => {
-      if (replayTimerRef.current !== null) {
-        clearInterval(replayTimerRef.current);
-      }
-    };
-  }, []);
-
   const stopReplay = useCallback(() => {
-    if (replayTimerRef.current !== null) {
-      clearInterval(replayTimerRef.current);
-      replayTimerRef.current = null;
-    }
-    setReplayVisibleCount(null);
+    setCinemaOpen(false);
   }, []);
 
-  const startReplay = useCallback(() => {
-    if (!isAfterGiaoThua) {
-      return;
-    }
-    if (wishes.length === 0) {
-      showToast('Chưa có lời chúc nào để phát lại. Hãy gửi lời chúc đầu tiên!');
-      return;
-    }
-    stopReplay();
-    setSelectedWishId(null);
-    setReplayVisibleCount(0);
+  const demoWishes = useMemo(
+    () => createDemoGiaoThuaWishes(house.ownerName),
+    [house.ownerName]
+  );
 
-    const firstWishPage = wishes[0]?.placements[0]?.pageIndex ?? 0;
-    setActivePage(firstWishPage);
-
-    let count = 0;
-    replayTimerRef.current = setInterval(() => {
-      count += 1;
-      if (count > wishes.length) {
-        stopReplay();
-        showToast('Đã phát lại trọn vẹn mọi lời chúc Tết!');
-        return;
-      }
-
-      const arrivingWish = wishes[count - 1];
-      const arrivingPage = arrivingWish?.placements[0]?.pageIndex ?? 0;
-      setActivePage(arrivingPage);
-      setReplayVisibleCount(count);
-    }, 650);
-  }, [isAfterGiaoThua, wishes, stopReplay, showToast]);
+  const launchGiaoThuaCinema = useCallback(
+    (opts: {
+      mode: CinemaMode;
+      initialPhase: CinemaInitialPhase;
+      liveTargetMs?: number | null;
+    }) => {
+      preloadGiaoThuaCinemaModal('imminent');
+      const captured = captureSnapshotRef.current?.() ?? null;
+      setRoomSnapshot(captured);
+      setSelectedWishId(null);
+      setListOpen(false);
+      setCinemaMode(opts.mode);
+      setCinemaInitialPhase(opts.initialPhase);
+      setCinemaLiveTargetMs(opts.liveTargetMs ?? null);
+      setCinemaOpen(true);
+    },
+    []
+  );
 
   const refreshHouseFromServer = useCallback(
     async (toastMessage?: string) => {
@@ -205,12 +209,144 @@ export function HouseExperience({
         if (toastMessage) {
           showToast(toastMessage);
         }
+        return data.wishes ?? null;
       } catch {
         // Keep current state gracefully.
+        return null;
       }
     },
     [house.slug, showToast]
   );
+
+  // Synchronized midnight clock + approaching countdown + jittered anti-thundering-herd unlock fetch
+  useEffect(() => {
+    const unlockMs = new Date(house.unlockAt).getTime();
+    if (Number.isNaN(unlockMs)) {
+      return;
+    }
+
+    let jitterTimerId: number | null = null;
+    let retryTimerId: number | null = null;
+    let fastCountdownIntervalId: number | null = null;
+
+    const triggerJitteredUnlockSync = () => {
+      if (midnightSyncedUnlockRef.current === house.unlockAt) {
+        return;
+      }
+      const hasLockedWishes = wishesRef.current.some(
+        (wish) => wish.isTimeLocked || (house.isOwner && wish.message === null)
+      );
+      if (!hasLockedWishes) {
+        midnightSyncedUnlockRef.current = house.unlockAt;
+        return;
+      }
+
+      midnightSyncedUnlockRef.current = house.unlockAt;
+      setIsSyncingUnlockedData(true);
+
+      // Spread requests smoothly across 250ms..2200ms during the 3.4s fireworks climax
+      const jitterMs = 250 + Math.floor(Math.random() * 1950);
+      jitterTimerId = window.setTimeout(() => {
+        void refreshHouseFromServer().then((freshWishes) => {
+          const stillLocked =
+            freshWishes?.some((wish) => wish.isTimeLocked) ?? false;
+          if (stillLocked) {
+            // Minor client/server clock skew guard: single retry 1.8s later
+            retryTimerId = window.setTimeout(() => {
+              void refreshHouseFromServer().finally(() => {
+                setIsSyncingUnlockedData(false);
+              });
+            }, 1800);
+          } else {
+            setIsSyncingUnlockedData(false);
+          }
+        });
+      }, jitterMs);
+    };
+
+    const checkUnlock = () => {
+      const remainingMs = unlockMs - Date.now();
+      if (remainingMs <= 0) {
+        setIsAfterGiaoThua(true);
+        setApproachingSeconds(null);
+        if (fastCountdownIntervalId !== null) {
+          window.clearInterval(fastCountdownIntervalId);
+          fastCountdownIntervalId = null;
+        }
+        triggerJitteredUnlockSync();
+        return true;
+      }
+
+      setIsAfterGiaoThua(false);
+
+      if (remainingMs <= 15_000) {
+        const secs = Math.ceil(remainingMs / 1000);
+        setApproachingSeconds(secs);
+
+        // Pre-warm chunk & assets before 00:00
+        if (house.isOwner) {
+          preloadGiaoThuaCinemaModal('imminent');
+          preloadGiaoThuaAssets(wishesRef.current.map((w) => w.cardTemplate));
+        }
+
+        // Auto-open live countdown Cinema for owner in the final 10 seconds (once)
+        if (
+          house.isOwner &&
+          secs <= 10 &&
+          autoOpenedUnlockRef.current !== house.unlockAt
+        ) {
+          autoOpenedUnlockRef.current = house.unlockAt;
+          launchGiaoThuaCinema({
+            mode: 'live',
+            initialPhase: 'countdown',
+            liveTargetMs: unlockMs,
+          });
+        }
+
+        if (fastCountdownIntervalId === null) {
+          fastCountdownIntervalId = window.setInterval(checkUnlock, 500);
+        }
+      } else {
+        setApproachingSeconds(null);
+      }
+
+      return false;
+    };
+
+    const initialTimer = window.setTimeout(() => {
+      if (checkUnlock()) {
+        window.clearInterval(intervalId);
+      }
+    }, 0);
+
+    const remainingMs = Math.max(0, unlockMs - Date.now());
+    const exactTimer =
+      remainingMs > 0 && remainingMs <= 2_147_483_647
+        ? window.setTimeout(checkUnlock, remainingMs + 50)
+        : null;
+    const approachTimer =
+      remainingMs > 15_000 && remainingMs - 15_000 <= 2_147_483_647
+        ? window.setTimeout(checkUnlock, remainingMs - 14_800)
+        : null;
+
+    const intervalId = window.setInterval(() => {
+      if (checkUnlock()) {
+        window.clearInterval(intervalId);
+      }
+    }, 10_000);
+
+    return () => {
+      window.clearTimeout(initialTimer);
+      if (exactTimer !== null) window.clearTimeout(exactTimer);
+      if (approachTimer !== null) window.clearTimeout(approachTimer);
+      if (jitterTimerId !== null) window.clearTimeout(jitterTimerId);
+      if (retryTimerId !== null) window.clearTimeout(retryTimerId);
+      if (fastCountdownIntervalId !== null) {
+        window.clearInterval(fastCountdownIntervalId);
+      }
+      window.clearInterval(intervalId);
+    };
+  }, [house.unlockAt, house.isOwner, refreshHouseFromServer, launchGiaoThuaCinema]);
 
   const handleWishCreated = useCallback(
     (payload: {
@@ -261,14 +397,70 @@ export function HouseExperience({
     [stopReplay, showToast]
   );
 
+  const handleIntentWish = useCallback((wish: PublicWishDTO) => {
+    preloadReadWishModal('imminent');
+    preloadCardTemplateImage(wish.cardTemplate, READ_CARD_SIZES, 'imminent');
+  }, []);
+
   const handleSelectWish = useCallback((wish: PublicWishDTO) => {
+    preloadReadWishModal('imminent');
+    preloadCardTemplateImage(wish.cardTemplate, READ_CARD_SIZES, 'imminent');
     setSelectedWishId(wish.id);
     const wishPage = wish.placements[0]?.pageIndex ?? 0;
     setActivePage(wishPage);
     setListOpen(false);
   }, []);
 
-  const isReplaying = replayVisibleCount !== null;
+  const anticipateSendWish = useCallback(() => {
+    preloadSendWishModal('imminent');
+    preloadCardTemplateImage('thiep-01', SEND_CARD_PREVIEW_SIZES, 'intent');
+  }, []);
+
+  const anticipateShare = useCallback(() => {
+    preloadShareModal('imminent');
+  }, []);
+
+  const anticipateSettings = useCallback(() => {
+    preloadOwnerSettingsModal('imminent');
+  }, []);
+
+  const anticipateOwnerLogin = useCallback(() => {
+    preloadOwnerLoginModal('imminent');
+  }, []);
+
+  const anticipateWishList = useCallback(() => {
+    preloadReadWishModal('intent');
+    preloadWishCardsForPage(wishes, safeActivePage, 'intent');
+  }, [wishes, safeActivePage]);
+
+  const anticipateGiaoThuaCinema = useCallback(() => {
+    preloadGiaoThuaCinemaModal('imminent');
+    const templates = isAfterGiaoThua
+      ? wishes.map((w) => w.cardTemplate)
+      : demoWishes.map((w) => w.cardTemplate);
+    preloadGiaoThuaAssets(templates);
+  }, [isAfterGiaoThua, wishes, demoWishes]);
+
+  // Idle background preload of modals, card artwork & fonts so 00:00 opens with zero bottleneck
+  useEffect(() => {
+    return scheduleBackgroundTask(() => {
+      if (house.isOwner) {
+        preloadShareModal('idle');
+        preloadGiaoThuaCinemaModal('idle');
+        const templates =
+          wishes.length > 0
+            ? wishes.map((w) => w.cardTemplate)
+            : demoWishes.map((w) => w.cardTemplate);
+        preloadGiaoThuaAssets(templates);
+      } else if (house.isAcceptingWishes) {
+        preloadSendWishModal('idle');
+      }
+      if (wishes.length > 0) {
+        preloadReadWishModal('idle');
+        preloadWishCardsForPage(wishes, safeActivePage, 'idle');
+      }
+    }, 1100);
+  }, [house.isOwner, house.isAcceptingWishes, wishes, demoWishes, safeActivePage]);
 
   return (
     <div className="relative flex h-dvh w-full flex-col overflow-hidden bg-[#1c0d14]">
@@ -285,13 +477,19 @@ export function HouseExperience({
           cozyLevel={house.cozyLevel}
           wishes={wishes}
           activePage={safeActivePage}
-          replayVisibleCount={replayVisibleCount}
           selectedWishId={selectedWishId}
           recentWishId={recentWish?.id ?? null}
           onSelectWish={handleSelectWish}
-          deferMountMs={120}
-          posterSrc="/preview-room-v2.jpg"
+          onIntentWish={handleIntentWish}
+          onSnapshotReady={handleSnapshotReady}
+          cameraPreset={cameraPreset}
+          onCameraPresetChange={setCameraPreset}
+          interactiveCamera={true}
+          allowWheelZoom={true}
+          deferMountMs={48}
+          posterSrc={`/preview-room-${house.theme}.jpg`}
           paused={
+            cinemaOpen ||
             sendOpen ||
             luckyOpen ||
             Boolean(selectedWish) ||
@@ -304,7 +502,7 @@ export function HouseExperience({
       </div>
 
       {/* Top Navigation Bar */}
-      <header className="pointer-events-none relative z-20 flex items-center justify-between gap-2 px-3 pt-[max(0.75rem,env(safe-area-inset-top))] sm:px-5 sm:pt-4">
+      <header className="pointer-events-none relative z-30 flex items-center justify-between gap-2 px-3 pt-[max(0.75rem,env(safe-area-inset-top))] sm:px-5 sm:pt-4">
         <Link
           href="/"
           className="tet-glass pointer-events-auto inline-flex items-center gap-2 rounded-full px-3.5 py-2 text-xs font-semibold text-[#ffd98a] transition hover:border-[#f5c16c]/55 sm:text-sm"
@@ -323,6 +521,9 @@ export function HouseExperience({
             <>
               <button
                 type="button"
+                onPointerEnter={anticipateShare}
+                onTouchStart={anticipateShare}
+                onFocus={anticipateShare}
                 onClick={() => setShareOpen(true)}
                 className="tet-glass inline-flex cursor-pointer items-center gap-1.5 rounded-full px-3 py-2 text-xs font-medium text-[#f7e7d8] transition hover:border-[#f5c16c]/55"
               >
@@ -332,6 +533,9 @@ export function HouseExperience({
 
               <button
                 type="button"
+                onPointerEnter={anticipateSettings}
+                onTouchStart={anticipateSettings}
+                onFocus={anticipateSettings}
                 onClick={() => setSettingsOpen(true)}
                 className="tet-glass inline-flex cursor-pointer items-center gap-1.5 rounded-full border-[#f5c16c]/50 px-3 py-2 text-xs font-semibold text-[#ffd98a] transition hover:border-[#f5c16c]"
               >
@@ -351,6 +555,9 @@ export function HouseExperience({
 
               <button
                 type="button"
+                onPointerEnter={anticipateOwnerLogin}
+                onTouchStart={anticipateOwnerLogin}
+                onFocus={anticipateOwnerLogin}
                 onClick={() => setLoginOpen(true)}
                 className="tet-glass inline-flex cursor-pointer items-center gap-1.5 rounded-full px-3 py-2 text-xs font-medium text-[#f7e7d8] transition hover:border-[#f5c16c]/55"
               >
@@ -362,33 +569,10 @@ export function HouseExperience({
         </div>
       </header>
 
-      {/* Center Floating Title & Cozy Badge */}
+      {/* Center Floating Title */}
       <div className="pointer-events-none relative z-10 mx-auto mt-2 flex max-w-xl flex-col items-center px-4 text-center sm:mt-3">
-        <div className="pointer-events-auto inline-flex flex-wrap items-center justify-center gap-1.5 rounded-full border border-[#f5c16c]/35 bg-[#200d15]/75 px-3 py-1 text-[11px] font-medium text-[#ffe3a3] backdrop-blur-md">
-          <span>{themeMeta.blossomEmoji}</span>
-          <span>{cozyMeta.label}</span>
-          {!isAfterGiaoThua && (
-            <>
-              <span className="opacity-50">•</span>
-              <span className="inline-flex items-center gap-1 text-[#ffc8d7]">
-                <Lock className="h-3 w-3" />
-                Mở lúc Giao thừa
-              </span>
-            </>
-          )}
-          {house.isOwner && (
-            <>
-              <span className="opacity-50">•</span>
-              <span className="inline-flex items-center gap-1 font-semibold text-emerald-300">
-                <span aria-hidden="true">👑</span>
-                Chủ nhà
-              </span>
-            </>
-          )}
-        </div>
-
-        <h1 className="mt-1.5 font-serif text-2xl font-bold tracking-tight text-[#fff6e5] drop-shadow-[0_4px_18px_rgba(0,0,0,0.85)] sm:text-4xl">
-          {house.title}
+        <h1 className="font-serif text-2xl font-bold tracking-tight text-[#fff6e5] drop-shadow-[0_4px_18px_rgba(0,0,0,0.85)] sm:text-4xl">
+          Nhà của {house.ownerName}
         </h1>
 
         <div className="pointer-events-auto mt-2 flex flex-wrap items-center justify-center gap-2">
@@ -399,33 +583,96 @@ export function HouseExperience({
 
           {house.isOwner && (
             <>
-              {isAfterGiaoThua &&
-                (!isReplaying ? (
+              {isAfterGiaoThua ? (
+                <>
                   <button
                     type="button"
-                    onClick={startReplay}
-                    className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-[#f5c16c]/40 bg-[#2a111a]/80 px-3 py-1 text-xs font-semibold text-[#ffd98a] backdrop-blur-md transition hover:border-[#f5c16c] hover:bg-[#3a1624]"
+                    onPointerEnter={anticipateGiaoThuaCinema}
+                    onTouchStart={anticipateGiaoThuaCinema}
+                    onFocus={anticipateGiaoThuaCinema}
+                    onClick={() => {
+                      if (wishes.length === 0) {
+                        showToast(
+                          'Chưa có lời chúc nào — đang mở bản xem thử để bạn trải nghiệm!'
+                        );
+                        launchGiaoThuaCinema({
+                          mode: 'demo',
+                          initialPhase: 'countdown',
+                        });
+                        return;
+                      }
+                      launchGiaoThuaCinema({
+                        mode: 'live',
+                        initialPhase: 'countdown',
+                      });
+                    }}
+                    className="tet-btn-primary inline-flex cursor-pointer items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-bold shadow-lg"
                   >
-                    <Play className="h-3 w-3 fill-current" />
-                    <span>Phát lại</span>
+                    <Sparkles className="h-3.5 w-3.5 text-[#ffd98a]" />
+                    <span>Mở tiệc Giao thừa</span>
                   </button>
-                ) : (
+
                   <button
                     type="button"
-                    onClick={stopReplay}
-                    className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-rose-300/60 bg-[#9e141c]/90 px-3 py-1 text-xs font-semibold text-white backdrop-blur-md transition hover:bg-[#b81d24]"
+                    onPointerEnter={anticipateGiaoThuaCinema}
+                    onTouchStart={anticipateGiaoThuaCinema}
+                    onFocus={anticipateGiaoThuaCinema}
+                    onClick={() =>
+                      launchGiaoThuaCinema({
+                        mode: 'live',
+                        initialPhase: 'outro',
+                      })
+                    }
+                    className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-[#f5c16c]/45 bg-[#2a111a]/82 px-3 py-1.5 text-xs font-semibold text-[#ffd98a] backdrop-blur-md transition hover:border-[#f5c16c] hover:bg-[#3a1624]"
                   >
-                    <Square className="h-3 w-3 fill-current" />
-                    <span>
-                      Đang phát lại ({replayVisibleCount}/{wishes.length}) • Dừng
-                    </span>
+                    <Camera className="h-3.5 w-3.5" />
+                    <span>Ảnh kỷ niệm</span>
                   </button>
-                ))}
+                </>
+              ) : approachingSeconds !== null ? (
+                <button
+                  type="button"
+                  onPointerEnter={anticipateGiaoThuaCinema}
+                  onTouchStart={anticipateGiaoThuaCinema}
+                  onFocus={anticipateGiaoThuaCinema}
+                  onClick={() =>
+                    launchGiaoThuaCinema({
+                      mode: 'live',
+                      initialPhase: 'countdown',
+                      liveTargetMs: new Date(house.unlockAt).getTime(),
+                    })
+                  }
+                  className="tet-btn-primary animate-glow-pulse inline-flex cursor-pointer items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-bold"
+                >
+                  <Sparkles className="h-3.5 w-3.5 text-[#ffd98a]" />
+                  <span>Giao thừa sau {approachingSeconds}s</span>
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  onPointerEnter={anticipateGiaoThuaCinema}
+                  onTouchStart={anticipateGiaoThuaCinema}
+                  onFocus={anticipateGiaoThuaCinema}
+                  onClick={() =>
+                    launchGiaoThuaCinema({
+                      mode: 'demo',
+                      initialPhase: 'countdown',
+                    })
+                  }
+                  className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-[#f5c16c]/45 bg-[#2a111a]/82 px-3 py-1.5 text-xs font-semibold text-[#ffd98a] backdrop-blur-md transition hover:border-[#f5c16c] hover:bg-[#3a1624]"
+                >
+                  <Sparkles className="h-3.5 w-3.5" />
+                  <span>Xem thử Giao thừa</span>
+                </button>
+              )}
 
               <button
                 type="button"
+                onPointerEnter={anticipateWishList}
+                onTouchStart={anticipateWishList}
+                onFocus={anticipateWishList}
                 onClick={() => setListOpen(true)}
-                className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-[#f5c16c]/30 bg-[#1d0b13]/75 px-3 py-1 text-xs font-medium text-[#f7e7d8] backdrop-blur-md transition hover:border-[#f5c16c]/60"
+                className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-[#f5c16c]/30 bg-[#1d0b13]/75 px-3 py-1.5 text-xs font-medium text-[#f7e7d8] backdrop-blur-md transition hover:border-[#f5c16c]/60"
               >
                 <List className="h-3.5 w-3.5 text-[#ffd98a]" />
                 <span>Danh sách</span>
@@ -438,13 +685,44 @@ export function HouseExperience({
       {/* Spacer allowing open interaction with 3D diorama */}
       <div className="pointer-events-none flex-1" />
 
-      {/* Bottom Controls: Pagination + Primary CTA */}
-      <footer className="pointer-events-none relative z-20 flex flex-col items-center gap-2.5 px-4 pb-[max(1rem,env(safe-area-inset-bottom))] sm:pb-5">
+      {/* Bottom Controls: Mobile Camera Presets + Pagination + Primary CTA */}
+      <footer className="pointer-events-none relative z-20 flex flex-col items-center gap-2 px-3 pb-[max(0.85rem,env(safe-area-inset-bottom))] sm:gap-2.5 sm:px-4 sm:pb-5">
+        {/* Compact mobile-first camera focus pills for quick close-up inspection */}
+        <div
+          role="group"
+          aria-label="Chọn góc nhìn phòng khách 3D"
+          className="tet-glass pointer-events-auto flex max-w-full items-center gap-1 overflow-x-auto rounded-full p-1"
+        >
+          {CAMERA_PRESET_OPTIONS.map((opt) => {
+            const active = cameraPreset === opt.id;
+            return (
+              <button
+                key={opt.id}
+                type="button"
+                onClick={() => setCameraPreset(opt.id)}
+                className={`inline-flex shrink-0 cursor-pointer items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-semibold transition sm:px-3 sm:text-xs ${
+                  active
+                    ? 'bg-[#b51c24] text-[#fff8eb] shadow-[0_0_12px_rgba(245,193,108,0.3)]'
+                    : 'text-[#ecd7db] hover:bg-[#f5c16c]/12 hover:text-[#ffe3a3]'
+                }`}
+              >
+                <span aria-hidden="true">{opt.emoji}</span>
+                <span>{opt.shortLabel}</span>
+              </button>
+            );
+          })}
+        </div>
         {totalPages > 1 && (
           <div className="tet-glass pointer-events-auto inline-flex items-center gap-2 rounded-full px-2 py-1">
             <button
               type="button"
               disabled={safeActivePage <= 0}
+              onPointerEnter={() =>
+                preloadWishCardsForPage(wishes, Math.max(0, safeActivePage - 1), 'intent')
+              }
+              onTouchStart={() =>
+                preloadWishCardsForPage(wishes, Math.max(0, safeActivePage - 1), 'intent')
+              }
               onClick={() => setActivePage((p) => Math.max(0, Math.min(p, totalPages - 1) - 1))}
               aria-label="Trang trước"
               className="flex h-7 w-7 cursor-pointer items-center justify-center rounded-full text-[#ffd98a] transition hover:bg-[#f5c16c]/15 disabled:cursor-not-allowed disabled:opacity-35"
@@ -457,6 +735,20 @@ export function HouseExperience({
             <button
               type="button"
               disabled={safeActivePage >= totalPages - 1}
+              onPointerEnter={() =>
+                preloadWishCardsForPage(
+                  wishes,
+                  Math.min(totalPages - 1, safeActivePage + 1),
+                  'intent'
+                )
+              }
+              onTouchStart={() =>
+                preloadWishCardsForPage(
+                  wishes,
+                  Math.min(totalPages - 1, safeActivePage + 1),
+                  'intent'
+                )
+              }
               onClick={() =>
                 setActivePage((p) => Math.min(totalPages - 1, p + 1))
               }
@@ -472,6 +764,9 @@ export function HouseExperience({
           {house.isOwner ? (
             <button
               type="button"
+              onPointerEnter={anticipateShare}
+              onTouchStart={anticipateShare}
+              onFocus={anticipateShare}
               onClick={() => setShareOpen(true)}
               className="tet-btn-primary animate-glow-pulse inline-flex cursor-pointer items-center gap-2.5 rounded-full px-7 py-3.5 text-sm font-bold shadow-2xl sm:px-9 sm:py-4 sm:text-base"
             >
@@ -484,6 +779,9 @@ export function HouseExperience({
               {house.isAcceptingWishes ? (
                 <button
                   type="button"
+                  onPointerEnter={anticipateSendWish}
+                  onTouchStart={anticipateSendWish}
+                  onFocus={anticipateSendWish}
                   onClick={() => setSendOpen(true)}
                   className="tet-btn-primary animate-glow-pulse inline-flex cursor-pointer items-center gap-2.5 rounded-full px-7 py-3.5 text-sm font-bold shadow-2xl sm:px-9 sm:py-4 sm:text-base"
                 >
@@ -591,6 +889,9 @@ export function HouseExperience({
                     <button
                       key={wish.id}
                       type="button"
+                      onPointerEnter={() => handleIntentWish(wish)}
+                      onTouchStart={() => handleIntentWish(wish)}
+                      onFocus={() => handleIntentWish(wish)}
                       onClick={() => handleSelectWish(wish)}
                       className={`w-full cursor-pointer rounded-2xl border p-3.5 text-left transition ${
                         isSelected
@@ -646,8 +947,8 @@ export function HouseExperience({
         </div>
       )}
 
-      {/* Modals */}
-      {!house.isOwner && (
+      {/* Lazy-loaded Modals (mounted on demand, predictively preloaded on user intent) */}
+      {!house.isOwner && sendOpen && (
         <SendWishModal
           open={sendOpen}
           slug={house.slug}
@@ -658,62 +959,90 @@ export function HouseExperience({
         />
       )}
 
-      <LuckyEnvelopeModal
-        open={luckyOpen}
-        luckyMoney={luckyMoney}
-        houseTitle={house.title}
-        ownerName={house.ownerName}
-        recentWish={recentWish}
-        onClose={() => setLuckyOpen(false)}
-      />
+      {luckyOpen && luckyMoney && (
+        <LuckyEnvelopeModal
+          open={luckyOpen}
+          luckyMoney={luckyMoney}
+          houseTitle={house.title}
+          ownerName={house.ownerName}
+          recentWish={recentWish}
+          onClose={() => setLuckyOpen(false)}
+        />
+      )}
 
-      <ReadWishModal
-        wish={selectedWish}
-        house={house}
-        onClose={() => setSelectedWishId(null)}
-        onOpenOwnerLogin={() => setLoginOpen(true)}
-        onDeleted={handleWishDeleted}
-      />
+      {selectedWish && (
+        <ReadWishModal
+          wish={selectedWish}
+          house={house}
+          onClose={() => setSelectedWishId(null)}
+          onOpenOwnerLogin={() => {
+            anticipateOwnerLogin();
+            setLoginOpen(true);
+          }}
+          onDeleted={handleWishDeleted}
+        />
+      )}
 
-      {house.isOwner && (
+      {house.isOwner && shareOpen && (
         <ShareModal
           open={shareOpen}
           slug={house.slug}
           houseTitle={house.title}
+          ownerName={house.ownerName}
           onClose={() => setShareOpen(false)}
         />
       )}
 
-      <OwnerLoginModal
-        open={loginOpen}
-        slug={house.slug}
-        googleAuthEnabled={house.googleAuthEnabled}
-        onClose={() => setLoginOpen(false)}
-        onSuccess={() => {
-          setSendOpen(false);
-          return refreshHouseFromServer(
-            'Đã mở khóa quyền chủ nhà! Bạn có thể đọc lời chúc riêng tư.'
-          );
-        }}
-      />
+      {loginOpen && (
+        <OwnerLoginModal
+          open={loginOpen}
+          slug={house.slug}
+          googleAuthEnabled={house.googleAuthEnabled}
+          onClose={() => setLoginOpen(false)}
+          onSuccess={async () => {
+            setSendOpen(false);
+            await refreshHouseFromServer(
+              'Đã mở khóa quyền chủ nhà! Bạn có thể đọc lời chúc riêng tư.'
+            );
+          }}
+        />
+      )}
 
-      <OwnerSettingsModal
-        open={settingsOpen}
-        house={house}
-        onClose={() => setSettingsOpen(false)}
-        onUpdated={(updatedHouse) => {
-          setHouse(updatedHouse);
-          showToast('Đã cập nhật cài đặt gian phòng Tết!');
-        }}
-        onLoggedOut={() => {
-          stopReplay();
-          setListOpen(false);
-          setShareOpen(false);
-          return refreshHouseFromServer(
-            'Đã thoát quyền chủ nhà — bạn đang xem phòng với vai trò khách.'
-          );
-        }}
-      />
+      {settingsOpen && (
+        <OwnerSettingsModal
+          open={settingsOpen}
+          house={house}
+          onClose={() => setSettingsOpen(false)}
+          onUpdated={(updatedHouse) => {
+            setHouse(updatedHouse);
+            showToast('Đã cập nhật cài đặt gian phòng Tết!');
+          }}
+          onLoggedOut={async () => {
+            stopReplay();
+            setListOpen(false);
+            setShareOpen(false);
+            await refreshHouseFromServer(
+              'Đã thoát quyền chủ nhà — bạn đang xem phòng với vai trò khách.'
+            );
+          }}
+        />
+      )}
+
+      {house.isOwner && cinemaOpen && (
+        <GiaoThuaCinemaModal
+          open={cinemaOpen}
+          mode={cinemaMode}
+          initialPhase={cinemaInitialPhase}
+          liveTargetUnlockMs={cinemaLiveTargetMs}
+          house={house}
+          wishes={cinemaMode === 'demo' ? demoWishes : wishes}
+          roomSnapshot={roomSnapshot}
+          activePage={safeActivePage}
+          totalPages={totalPages}
+          isSyncingUnlockedData={isSyncingUnlockedData}
+          onClose={() => setCinemaOpen(false)}
+        />
+      )}
     </div>
   );
 }

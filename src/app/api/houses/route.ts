@@ -1,15 +1,17 @@
-import { NextResponse } from 'next/server';
+import { after, NextResponse } from 'next/server';
 import { nanoid } from 'nanoid';
 import { auth, isGoogleAuthConfigured } from '@/lib/auth';
 import { DEFAULT_GIAO_THUA_DATE, MAX_HOUSE_TITLE_LENGTH } from '@/lib/constants';
 import { serializeHouseForViewer } from '@/lib/dal';
 import { connectDB } from '@/lib/db';
+import { getCachedHouseSnapshot } from '@/lib/house-cache';
 import { enforceRateLimit } from '@/lib/rate-limit';
 import {
   computeOwnerCodeLookup,
   generateOwnerCode,
   grantOwnerCookieForSlug,
   hashOwnerCode,
+  sealOwnerCodeIfConfigured,
   verifyCsrfOrigin,
 } from '@/lib/security';
 import { createHouseSchema } from '@/lib/validators';
@@ -56,12 +58,16 @@ export async function POST(req: Request): Promise<NextResponse> {
   }
 
   try {
-    const rate = await enforceRateLimit({
-      req,
-      action: 'create-house',
-      limit: 5,
-      windowMs: HOUR_MS,
-    });
+    const googleConfigured = isGoogleAuthConfigured();
+    const [rate, initialSession] = await Promise.all([
+      enforceRateLimit({
+        req,
+        action: 'create-house',
+        limit: 5,
+        windowMs: HOUR_MS,
+      }),
+      googleConfigured ? auth().catch(() => null) : Promise.resolve(null),
+    ]);
     if (!rate.allowed) {
       return NextResponse.json(
         {
@@ -88,9 +94,9 @@ export async function POST(req: Request): Promise<NextResponse> {
     let ownerGoogleSub: string | null = null;
     let ownerEmail: string | null = null;
 
-    if (isGoogleAuthConfigured()) {
+    if (googleConfigured) {
       try {
-        const session = await auth();
+        const session = initialSession;
         const sub = session?.user?.id?.trim();
         const email = session?.user?.email?.trim().toLowerCase();
         const name = session?.user?.name?.trim();
@@ -127,6 +133,7 @@ export async function POST(req: Request): Promise<NextResponse> {
     let createdHouse = null;
     for (let attempt = 0; attempt < 3; attempt += 1) {
       const slug = nanoid(10);
+      const ownerCodeRecovery = sealOwnerCodeIfConfigured(ownerCode, slug);
       try {
         createdHouse = await House.create({
           slug,
@@ -137,6 +144,8 @@ export async function POST(req: Request): Promise<NextResponse> {
           ownerEmail,
           ownerCodeHash,
           ownerCodeLookup,
+          ownerCodeRecovery,
+          ownerCodeVersion: 1,
           lockUntilGiaoThua: true,
           unlockAt: new Date(DEFAULT_GIAO_THUA_DATE.getTime()),
           isAcceptingWishes: true,
@@ -157,7 +166,19 @@ export async function POST(req: Request): Promise<NextResponse> {
       );
     }
 
-    await grantOwnerCookieForSlug(createdHouse.slug);
+    await grantOwnerCookieForSlug(
+      createdHouse.slug,
+      createdHouse.ownerCodeVersion ?? 1
+    );
+
+    const createdSlug = createdHouse.slug;
+    after(async () => {
+      try {
+        await getCachedHouseSnapshot(createdSlug);
+      } catch {
+        // Best-effort cache warm after house creation.
+      }
+    });
 
     const houseDto = serializeHouseForViewer(createdHouse, {
       isOwner: true,

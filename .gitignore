@@ -23,6 +23,8 @@
 # misc
 .DS_Store
 *.pem
+*.key
+owner-recovery-private*
 
 # debug
 npm-debug.log*

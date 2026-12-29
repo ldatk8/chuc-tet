@@ -15,10 +15,11 @@ const contentSecurityPolicy = [
 
 const nextConfig: NextConfig = {
   /* config options here */
-  allowedDevOrigins: ["192.168.1.12"],
+  allowedDevOrigins: ["192.168.1.105"],
   cacheComponents: true,
   partialPrefetching: true,
   images: {
+    qualities: [75, 90, 95],
     remotePatterns: [
       {
         protocol: "https",

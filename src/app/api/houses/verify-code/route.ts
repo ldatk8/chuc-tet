@@ -6,6 +6,7 @@ import { enforceRateLimit } from '@/lib/rate-limit';
 import {
   computeOwnerCodeLookup,
   grantOwnerCookieForSlug,
+  sealOwnerCodeIfConfigured,
   verifyCsrfOrigin,
   verifyOwnerCode,
 } from '@/lib/security';
@@ -81,6 +82,9 @@ export async function POST(req: Request): Promise<NextResponse> {
         ownerName: 1,
         ownerGoogleSub: 1,
         ownerCodeHash: 1,
+        ownerCodeLookup: 1,
+        ownerCodeRecovery: 1,
+        ownerCodeVersion: 1,
       })
       .lean();
 
@@ -102,8 +106,11 @@ export async function POST(req: Request): Promise<NextResponse> {
           ownerName: 1,
           ownerGoogleSub: 1,
           ownerCodeHash: 1,
+          ownerCodeLookup: 1,
+          ownerCodeRecovery: 1,
+          ownerCodeVersion: 1,
         })
-        .sort({ createdAt: -1 })
+        .sort({ updatedAt: -1, createdAt: -1 })
         .limit(LEGACY_SCAN_LIMIT)
         .lean();
 
@@ -113,13 +120,6 @@ export async function POST(req: Request): Promise<NextResponse> {
           verifyOwnerCode(parsed.data.ownerCode, candidate.ownerCodeHash)
         ) {
           matchedHouse = candidate;
-          try {
-            await House.findByIdAndUpdate(candidate._id, {
-              $set: { ownerCodeLookup: lookup },
-            });
-          } catch {
-            // Opportunistic lookup backfill must not block valid code verification.
-          }
           break;
         }
       }
@@ -132,7 +132,33 @@ export async function POST(req: Request): Promise<NextResponse> {
       );
     }
 
-    await grantOwnerCookieForSlug(matchedHouse.slug);
+    const backfill: Record<string, string> = {};
+    if (!matchedHouse.ownerCodeLookup) {
+      backfill.ownerCodeLookup = lookup;
+    }
+    if (!matchedHouse.ownerCodeRecovery) {
+      const sealedRecovery = sealOwnerCodeIfConfigured(
+        parsed.data.ownerCode,
+        matchedHouse.slug
+      );
+      if (sealedRecovery) {
+        backfill.ownerCodeRecovery = sealedRecovery;
+      }
+    }
+    if (Object.keys(backfill).length > 0) {
+      try {
+        await House.findByIdAndUpdate(matchedHouse._id, {
+          $set: backfill,
+        });
+      } catch {
+        // Opportunistic lookup/recovery backfill must not block valid code verification.
+      }
+    }
+
+    await grantOwnerCookieForSlug(
+      matchedHouse.slug,
+      matchedHouse.ownerCodeVersion ?? 1
+    );
 
     if (!matchedHouse.ownerGoogleSub && isGoogleAuthConfigured()) {
       try {

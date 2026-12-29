@@ -4,8 +4,10 @@ import Image from 'next/image';
 import { notFound } from 'next/navigation';
 import { HouseExperience } from '@/components/house/HouseExperience';
 import { CuteTetLoader } from '@/components/ui/CuteTetLoader';
-import { checkIsHouseOwner, isGoogleAuthConfigured } from '@/lib/auth';
+import { checkIsHouseOwnerWithCookie, isGoogleAuthConfigured } from '@/lib/auth';
+import { getOwnerSessionFromCookie } from '@/lib/security';
 import { serializeHouseForViewer, serializeWishForViewer } from '@/lib/dal';
+import { resolveEffectiveUnlockAt } from '@/lib/giao-thua';
 import { getCachedHouseSnapshot } from '@/lib/house-cache';
 import { computeTotalPages } from '@/lib/room-slots';
 
@@ -18,65 +20,82 @@ export async function generateMetadata({
 }): Promise<Metadata> {
   const { slug } = await params;
 
-  const fallbackTitle = 'Ghé thăm Nhà Tết Sum Vầy — Gửi lời chúc Tết ngay';
-  const fallbackDescription =
-    'Bước vào gian phòng khách Tết 3D ấm áp, đặt món đồ Tết, treo lì xì lên cây đào/mai và rút bao lì xì nhân phẩm đầu năm.';
+  const fallbackText = 'Vào chúc Tết ngay';
+  const previewImages = [
+    {
+      url: '/preview-room-v2.jpg',
+      width: 1344,
+      height: 756,
+      alt: fallbackText,
+      type: 'image/jpeg',
+    },
+  ];
 
   if (!SLUG_REGEX.test(slug)) {
     return {
-      title: fallbackTitle,
-      description: fallbackDescription,
+      title: fallbackText,
+      description: fallbackText,
       openGraph: {
-        title: fallbackTitle,
-        description: fallbackDescription,
+        title: fallbackText,
+        description: fallbackText,
+        siteName: 'Nhà Tết Sum Vầy',
         locale: 'vi_VN',
         type: 'website',
+        images: previewImages,
+      },
+      twitter: {
+        card: 'summary_large_image',
+        title: fallbackText,
+        description: fallbackText,
+        images: ['/preview-room-v2.jpg'],
       },
     };
   }
 
-  let houseTitle: string | null = null;
   let ownerName: string | null = null;
-  let wishCount = 0;
 
   try {
     const snapshot = await getCachedHouseSnapshot(slug);
-    if (snapshot?.house) {
-      houseTitle = snapshot.house.title;
-      ownerName = snapshot.house.ownerName;
-      wishCount = snapshot.house.wishCount;
+    if (snapshot?.house?.ownerName) {
+      ownerName = snapshot.house.ownerName.trim();
     }
   } catch {
     // Safe fallback if DB is temporarily unreachable.
   }
 
   const canonicalPath = `/nha/${encodeURIComponent(slug)}`;
-  const title = houseTitle
-    ? `${houseTitle} — Gửi lời chúc Tết 3D`
-    : fallbackTitle;
-  const description =
-    houseTitle && ownerName
-      ? `Ghé thăm ${houseTitle} của ${ownerName} (${wishCount} lời chúc sum vầy), gửi lời chúc Tết và rút bao lì xì nhân phẩm đầu năm!`
-      : fallbackDescription;
+  const socialText = ownerName
+    ? `Vào chúc Tết cho ${ownerName} ngay`
+    : fallbackText;
 
   return {
-    title,
-    description,
+    title: socialText,
+    description: socialText,
     alternates: {
       canonical: canonicalPath,
     },
     openGraph: {
-      title,
-      description,
+      title: socialText,
+      description: socialText,
       url: canonicalPath,
       siteName: 'Nhà Tết Sum Vầy',
       locale: 'vi_VN',
       type: 'website',
+      images: [
+        {
+          url: '/preview-room-v2.jpg',
+          width: 1344,
+          height: 756,
+          alt: socialText,
+          type: 'image/jpeg',
+        },
+      ],
     },
     twitter: {
       card: 'summary_large_image',
-      title,
-      description,
+      title: socialText,
+      description: socialText,
+      images: ['/preview-room-v2.jpg'],
     },
   };
 }
@@ -85,12 +104,13 @@ function HousePageSkeleton() {
   return (
     <div className="relative flex h-dvh w-full flex-col items-center justify-center overflow-hidden bg-[#1c0d14] px-6 text-center">
       <Image
-        src="/preview-room-v2.jpg"
+        src="/preview-room-bac.jpg"
         alt=""
         fill
-        priority
+        preload
+        fetchPriority="high"
         sizes="100vw"
-        className="pointer-events-none scale-105 object-cover opacity-35 blur-[3px]"
+        className="pointer-events-none object-contain opacity-45 blur-[2px]"
         aria-hidden="true"
       />
       <div
@@ -115,22 +135,29 @@ async function HouseLoader({
     notFound();
   }
 
-  const snapshot = await getCachedHouseSnapshot(slug);
+  const [snapshot, ownerCookie] = await Promise.all([
+    getCachedHouseSnapshot(slug),
+    getOwnerSessionFromCookie(),
+  ]);
   if (!snapshot) {
     notFound();
   }
 
   const { house, wishes } = snapshot;
-  const isOwner = await checkIsHouseOwner({
-    slug: house.slug,
-    ownerGoogleSub: house.ownerGoogleSub,
-  });
+  const isOwner = await checkIsHouseOwnerWithCookie(
+    {
+      slug: house.slug,
+      ownerGoogleSub: house.ownerGoogleSub,
+      ownerCodeVersion: house.ownerCodeVersion,
+    },
+    ownerCookie
+  );
 
   const totalPages = computeTotalPages(wishes);
   const now = new Date();
-  const unlockAt = new Date(house.unlockAt);
+  const unlockAt = resolveEffectiveUnlockAt(house.unlockAt, now);
 
-  const initialHouse = serializeHouseForViewer(house, {
+  const initialHouse = serializeHouseForViewer({ ...house, unlockAt }, {
     isOwner,
     totalPages,
     googleAuthEnabled: isGoogleAuthConfigured(),

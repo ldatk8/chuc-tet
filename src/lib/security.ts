@@ -1,4 +1,3 @@
-import crypto from 'node:crypto';
 import { cookies } from 'next/headers';
 import { SignJWT, jwtVerify } from 'jose';
 import {
@@ -6,14 +5,31 @@ import {
   OWNER_COOKIE_MAX_AGE_SEC,
   OWNER_COOKIE_NAME,
 } from '@/lib/constants';
+import {
+  computeOwnerCodeLookupWithSecret,
+  formatOwnerCode,
+  generateOwnerCode,
+  hashOwnerCode,
+  normalizeOwnerCode,
+  sealOwnerCodeForRecovery,
+  verifyOwnerCode,
+} from '@/lib/owner-recovery-crypto.mjs';
+
+export {
+  formatOwnerCode,
+  generateOwnerCode,
+  hashOwnerCode,
+  normalizeOwnerCode,
+  verifyOwnerCode,
+};
+
+export interface OwnerCookieSession {
+  slugs: string[];
+  versions: Record<string, number>;
+}
 
 const DEFAULT_FALLBACK_SECRET = 'dev-insecure-fallback-secret-change-me';
-const OWNER_CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
-const OWNER_CODE_RANDOM_LENGTH = 12;
-const SCRYPT_SALT_BYTES = 16;
-const SCRYPT_KEY_BYTES = 64;
 
-const HEX_REGEX = /^[0-9a-f]+$/i;
 const ZERO_WIDTH_REGEX = /[\u200B-\u200D\uFEFF]/g;
 const CONTROL_CHARS_REGEX = /[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g;
 const SCRIPT_OR_STYLE_BLOCK_REGEX =
@@ -23,6 +39,8 @@ const URL_SCHEME_REGEX = /(?:https?|hxxps?|ftp|javascript|data|vbscript)\s*:/i;
 const WWW_REGEX = /\bwww\.[a-z0-9-]+/i;
 const BLOCKED_DOMAIN_REGEX =
   /\b[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.(?:com|vn|net|org|xyz|info|io|me|ly|gg|app|dev|shop|online|site|club|link|click|vip|top|cc|co|edu|gov|tv|ai)(?=$|[^a-z0-9\p{L}])/iu;
+
+let lastWarnedInvalidRecoveryKey: string | null = null;
 
 function getAuthSecret(): string {
   return process.env.AUTH_SECRET || DEFAULT_FALLBACK_SECRET;
@@ -55,90 +73,88 @@ function dedupeRecentSlugs(slugs: string[]): string[] {
   return reversed.reverse();
 }
 
-export function generateOwnerCode(): string {
-  const bytes = crypto.randomBytes(OWNER_CODE_RANDOM_LENGTH);
-  let raw = '';
-
-  for (let i = 0; i < bytes.length; i += 1) {
-    // 256 is an exact multiple of 32 (alphabet length), avoiding modulo bias.
-    raw += OWNER_CODE_ALPHABET[bytes[i] % OWNER_CODE_ALPHABET.length];
+function normalizeSlugVersions(
+  slugs: readonly string[],
+  rawVersions?: Record<string, unknown> | null
+): Record<string, number> {
+  if (!rawVersions || typeof rawVersions !== 'object') {
+    return {};
   }
 
-  return `TET-${raw.slice(0, 4)}-${raw.slice(4, 8)}-${raw.slice(8, 12)}`;
-}
+  const allowed = new Set(slugs);
+  const cleaned: Record<string, number> = {};
 
-export function normalizeOwnerCode(code: string): string {
-  return code.trim().toUpperCase().replace(/[^A-Z0-9]/g, '');
+  for (const [slug, value] of Object.entries(rawVersions)) {
+    if (
+      allowed.has(slug) &&
+      typeof value === 'number' &&
+      Number.isInteger(value) &&
+      value >= 2
+    ) {
+      cleaned[slug] = value;
+    }
+  }
+
+  return cleaned;
 }
 
 export function computeOwnerCodeLookup(code: string): string {
-  const normalized = normalizeOwnerCode(code);
-  if (!normalized) {
-    return '';
+  return computeOwnerCodeLookupWithSecret(code, getAuthSecret());
+}
+
+/**
+ * Encrypts the owner secret code using ONLY the admin's asymmetric X25519
+ * public key (`OWNER_RECOVERY_PUBLIC_KEY`), bound to the house `slug` via AAD.
+ *
+ * The web server never holds the private key and cannot decrypt this value.
+ * Returns `null` when recovery escrow is not configured.
+ */
+export function sealOwnerCodeIfConfigured(
+  ownerCode: string,
+  slug: string
+): string | null {
+  const publicKey = process.env.OWNER_RECOVERY_PUBLIC_KEY?.trim();
+  if (!publicKey) {
+    return null;
   }
-  return crypto
-    .createHmac('sha256', getAuthSecret())
-    .update(`owner-code-lookup:v1:${normalized}`)
-    .digest('hex');
-}
 
-export function hashOwnerCode(code: string): string {
-  const normalized = normalizeOwnerCode(code);
-  const salt = crypto.randomBytes(SCRYPT_SALT_BYTES);
-  const derived = crypto.scryptSync(normalized, salt, SCRYPT_KEY_BYTES);
-  return `${salt.toString('hex')}:${derived.toString('hex')}`;
-}
-
-export function verifyOwnerCode(code: string, storedHash: string): boolean {
   try {
-    const normalized = normalizeOwnerCode(code);
-    if (!normalized || typeof storedHash !== 'string') {
-      return false;
+    return sealOwnerCodeForRecovery(ownerCode, slug, publicKey);
+  } catch (error) {
+    if (lastWarnedInvalidRecoveryKey !== publicKey) {
+      lastWarnedInvalidRecoveryKey = publicKey;
+      console.error(
+        '[security] Invalid OWNER_RECOVERY_PUBLIC_KEY; skipping recovery escrow:',
+        error instanceof Error ? error.message : error
+      );
     }
-
-    const parts = storedHash.split(':');
-    if (parts.length !== 2) {
-      return false;
-    }
-
-    const [saltHex, expectedHashHex] = parts;
-    if (
-      !saltHex ||
-      !expectedHashHex ||
-      saltHex.length !== SCRYPT_SALT_BYTES * 2 ||
-      expectedHashHex.length !== SCRYPT_KEY_BYTES * 2 ||
-      !HEX_REGEX.test(saltHex) ||
-      !HEX_REGEX.test(expectedHashHex)
-    ) {
-      return false;
-    }
-
-    const salt = Buffer.from(saltHex, 'hex');
-    const expectedHash = Buffer.from(expectedHashHex, 'hex');
-    const derivedHash = crypto.scryptSync(normalized, salt, expectedHash.length);
-
-    if (derivedHash.length !== expectedHash.length) {
-      return false;
-    }
-
-    return crypto.timingSafeEqual(derivedHash, expectedHash);
-  } catch {
-    return false;
+    return null;
   }
 }
 
-export async function signOwnerSlugsToken(slugs: string[]): Promise<string> {
+export async function signOwnerSlugsToken(
+  slugs: string[],
+  versions?: Record<string, number>
+): Promise<string> {
   const uniqueSlugs = dedupeRecentSlugs(slugs);
-  return new SignJWT({ slugs: uniqueSlugs })
+  const normalizedVersions = normalizeSlugVersions(uniqueSlugs, versions);
+  const payload =
+    Object.keys(normalizedVersions).length > 0
+      ? { slugs: uniqueSlugs, v: normalizedVersions }
+      : { slugs: uniqueSlugs };
+
+  return new SignJWT(payload)
     .setProtectedHeader({ alg: 'HS256' })
     .setIssuedAt()
     .setExpirationTime('90d')
     .sign(getJwtSecretKey());
 }
 
-export async function verifyOwnerSlugsToken(token: string): Promise<string[]> {
+export async function verifyOwnerSessionToken(
+  token: string
+): Promise<OwnerCookieSession> {
   if (!token || typeof token !== 'string') {
-    return [];
+    return { slugs: [], versions: {} };
   }
 
   try {
@@ -148,29 +164,53 @@ export async function verifyOwnerSlugsToken(token: string): Promise<string[]> {
 
     const rawSlugs = payload.slugs;
     if (!Array.isArray(rawSlugs)) {
-      return [];
+      return { slugs: [], versions: {} };
     }
 
-    const validSlugs = rawSlugs.filter(
-      (item): item is string => typeof item === 'string' && item.trim().length > 0
+    const validSlugs = dedupeRecentSlugs(
+      rawSlugs.filter(
+        (item): item is string =>
+          typeof item === 'string' && item.trim().length > 0
+      )
     );
 
-    return dedupeRecentSlugs(validSlugs);
+    const rawVersions =
+      payload.v && typeof payload.v === 'object' && !Array.isArray(payload.v)
+        ? (payload.v as Record<string, unknown>)
+        : undefined;
+
+    return {
+      slugs: validSlugs,
+      versions: normalizeSlugVersions(validSlugs, rawVersions),
+    };
   } catch {
-    return [];
+    return { slugs: [], versions: {} };
   }
 }
 
-export async function getOwnedSlugsFromCookie(): Promise<string[]> {
+export async function verifyOwnerSlugsToken(token: string): Promise<string[]> {
+  const session = await verifyOwnerSessionToken(token);
+  return session.slugs;
+}
+
+export async function getOwnerSessionFromCookie(): Promise<OwnerCookieSession> {
   const cookieStore = await cookies();
   const value = cookieStore.get(OWNER_COOKIE_NAME)?.value;
   if (!value) {
-    return [];
+    return { slugs: [], versions: {} };
   }
-  return verifyOwnerSlugsToken(value);
+  return verifyOwnerSessionToken(value);
 }
 
-export async function grantOwnerCookieForSlug(slug: string): Promise<void> {
+export async function getOwnedSlugsFromCookie(): Promise<string[]> {
+  const session = await getOwnerSessionFromCookie();
+  return session.slugs;
+}
+
+export async function grantOwnerCookieForSlug(
+  slug: string,
+  ownerCodeVersion = 1
+): Promise<void> {
   const trimmedSlug = slug.trim();
   if (!trimmedSlug) {
     return;
@@ -178,12 +218,20 @@ export async function grantOwnerCookieForSlug(slug: string): Promise<void> {
 
   const cookieStore = await cookies();
   const currentValue = cookieStore.get(OWNER_COOKIE_NAME)?.value;
-  const existingSlugs = currentValue
-    ? await verifyOwnerSlugsToken(currentValue)
-    : [];
+  const existing = currentValue
+    ? await verifyOwnerSessionToken(currentValue)
+    : { slugs: [], versions: {} };
 
-  const updatedSlugs = dedupeRecentSlugs([...existingSlugs, trimmedSlug]);
-  const token = await signOwnerSlugsToken(updatedSlugs);
+  const updatedSlugs = dedupeRecentSlugs([...existing.slugs, trimmedSlug]);
+  const updatedVersions: Record<string, number> = { ...existing.versions };
+
+  if (Number.isInteger(ownerCodeVersion) && ownerCodeVersion >= 2) {
+    updatedVersions[trimmedSlug] = ownerCodeVersion;
+  } else {
+    delete updatedVersions[trimmedSlug];
+  }
+
+  const token = await signOwnerSlugsToken(updatedSlugs, updatedVersions);
 
   cookieStore.set(OWNER_COOKIE_NAME, token, {
     httpOnly: true,
@@ -206,15 +254,18 @@ export async function revokeOwnerCookieForSlug(slug: string): Promise<void> {
     return;
   }
 
-  const existingSlugs = await verifyOwnerSlugsToken(currentValue);
-  const remainingSlugs = existingSlugs.filter((item) => item !== trimmedSlug);
+  const existing = await verifyOwnerSessionToken(currentValue);
+  const remainingSlugs = existing.slugs.filter((item) => item !== trimmedSlug);
 
   if (remainingSlugs.length === 0) {
     cookieStore.delete(OWNER_COOKIE_NAME);
     return;
   }
 
-  const token = await signOwnerSlugsToken(remainingSlugs);
+  const remainingVersions: Record<string, number> = { ...existing.versions };
+  delete remainingVersions[trimmedSlug];
+
+  const token = await signOwnerSlugsToken(remainingSlugs, remainingVersions);
   cookieStore.set(OWNER_COOKIE_NAME, token, {
     httpOnly: true,
     sameSite: 'lax',

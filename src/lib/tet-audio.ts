@@ -114,6 +114,7 @@ export class TetAudioPlayer {
   private autoplayBlocked = false;
   private disposed = false;
   private listeners = new Set<AudioStateListener>();
+  private warmedSources = new Set<string>();
 
   constructor(
     tracks: readonly TetTrackMeta[] = FALLBACK_TET_AUDIO_TRACKS,
@@ -176,7 +177,8 @@ export class TetAudioPlayer {
     }
     if (!this.audio) {
       const audio = new Audio();
-      audio.preload = 'auto';
+      // Default to 'none' so blocked mobile autoplay never downloads 4+ MB MP3s during LCP!
+      audio.preload = 'none';
       audio.volume = this.volume;
       audio.addEventListener('ended', this.handleEnded);
       audio.addEventListener('play', this.handlePlayEvent);
@@ -269,6 +271,7 @@ export class TetAudioPlayer {
     }
     try {
       await audio.play();
+      audio.preload = 'auto';
       this.playing = true;
       this.autoplayBlocked = false;
       this.emit();
@@ -328,6 +331,46 @@ export class TetAudioPlayer {
     this.loadTrackByIndex(nextIndex);
     this.emit();
     return this.start(true);
+  }
+
+  /**
+   * Gently warms MP3 header/metadata (~16-32 KB) during idle time or menu hover
+   * without downloading the full multi-MB audio stream ahead of user interaction.
+   */
+  public warmMetadata(trackId?: TetTrackId): void {
+    if (this.disposed || typeof Audio === 'undefined') {
+      return;
+    }
+    const targetTrack = trackId
+      ? this.tracks.find((t) => t.id === trackId)
+      : (this.tracks[this.currentIndex] ?? this.tracks[0]);
+    if (!targetTrack) {
+      return;
+    }
+
+    const currentTrack = this.tracks[this.currentIndex] ?? this.tracks[0];
+    if (targetTrack.id === currentTrack.id) {
+      const audio = this.ensureAudioElement();
+      if (audio && audio.preload === 'none') {
+        audio.preload = 'metadata';
+        audio.load();
+      }
+      this.warmedSources.add(targetTrack.src);
+      return;
+    }
+
+    if (this.warmedSources.has(targetTrack.src)) {
+      return;
+    }
+    this.warmedSources.add(targetTrack.src);
+    try {
+      const probe = new Audio();
+      probe.preload = 'metadata';
+      probe.volume = 0;
+      probe.src = targetTrack.src;
+    } catch {
+      // Ignore probe errors in restricted environments.
+    }
   }
 
   public setVolume(nextVolume: number): void {

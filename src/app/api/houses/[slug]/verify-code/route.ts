@@ -5,6 +5,7 @@ import { enforceRateLimit } from '@/lib/rate-limit';
 import {
   computeOwnerCodeLookup,
   grantOwnerCookieForSlug,
+  sealOwnerCodeIfConfigured,
   verifyCsrfOrigin,
   verifyOwnerCode,
 } from '@/lib/security';
@@ -77,7 +78,9 @@ export async function POST(
 
     await connectDB();
 
-    const house = await House.findOne({ slug }).lean();
+    const house = await House.findOne({ slug })
+      .select('+ownerCodeRecovery')
+      .lean();
     if (!house) {
       return NextResponse.json(
         { error: 'Không tìm thấy Nhà Tết này.' },
@@ -95,20 +98,33 @@ export async function POST(
       );
     }
 
+    const backfill: Record<string, string> = {};
     if (!house.ownerCodeLookup) {
       const lookup = computeOwnerCodeLookup(parsed.data.ownerCode);
       if (lookup) {
-        try {
-          await House.findByIdAndUpdate(house._id, {
-            $set: { ownerCodeLookup: lookup },
-          });
-        } catch {
-          // Opportunistic lookup backfill must not block valid code verification.
-        }
+        backfill.ownerCodeLookup = lookup;
+      }
+    }
+    if (!house.ownerCodeRecovery) {
+      const sealedRecovery = sealOwnerCodeIfConfigured(
+        parsed.data.ownerCode,
+        slug
+      );
+      if (sealedRecovery) {
+        backfill.ownerCodeRecovery = sealedRecovery;
+      }
+    }
+    if (Object.keys(backfill).length > 0) {
+      try {
+        await House.findByIdAndUpdate(house._id, {
+          $set: backfill,
+        });
+      } catch {
+        // Opportunistic lookup/recovery backfill must not block valid code verification.
       }
     }
 
-    await grantOwnerCookieForSlug(slug);
+    await grantOwnerCookieForSlug(slug, house.ownerCodeVersion ?? 1);
 
     if (!house.ownerGoogleSub && isGoogleAuthConfigured()) {
       try {

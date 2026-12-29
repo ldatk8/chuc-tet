@@ -8,6 +8,7 @@ interface ShareModalProps {
   open: boolean;
   slug: string;
   houseTitle: string;
+  ownerName?: string;
   onClose: () => void;
 }
 
@@ -15,6 +16,7 @@ export function ShareModal({
   open,
   slug,
   houseTitle,
+  ownerName,
   onClose,
 }: ShareModalProps) {
   const [copied, setCopied] = useState(false);
@@ -52,11 +54,14 @@ export function ShareModal({
   }
 
   async function handleNativeShare() {
+    const shareText = ownerName?.trim()
+      ? `Vào chúc Tết cho ${ownerName.trim()} ngay`
+      : `Vào chúc Tết cho ${houseTitle} ngay`;
     if (typeof navigator !== 'undefined' && typeof navigator.share === 'function') {
       try {
         await navigator.share({
-          title: houseTitle,
-          text: `Ghé thăm "${houseTitle}" và gửi lời chúc Tết kèm bao lì xì nhân phẩm nhé!`,
+          title: shareText,
+          text: shareText,
           url: shareUrl,
         });
       } catch {
@@ -162,3 +167,5 @@ export function ShareModal({
     </div>
   );
 }
+
+export default ShareModal;

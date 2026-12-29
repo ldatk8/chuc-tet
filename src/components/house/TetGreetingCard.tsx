@@ -3,6 +3,7 @@
 import type { ReactNode } from 'react';
 import Image from 'next/image';
 import { getCardTemplateMeta, type CardTemplateId } from '@/lib/card-templates';
+import { computeMessageFontCqw } from '@/lib/card-typography';
 
 interface TetGreetingCardProps {
   templateId: CardTemplateId;
@@ -20,37 +21,6 @@ interface TetGreetingCardProps {
   sizes?: string;
   /** Extra classes on the outer 9:16 card container */
   className?: string;
-}
-
-/**
- * Computes proportional typography size in container-width units (cqw) based on
- * BOTH message length (including line breaks) and the template's parchment area.
- * Ensures zero text drift or awkward clipping across 320px phones to desktop modals.
- */
-function computeMessageFontCqw(
-  message: string,
-  boxWidthPct: number,
-  boxHeightPct: number
-): { fontSizeCqw: number; lineHeight: number } {
-  const trimmed = message.trim();
-  const explicitLines = trimmed.split(/\r?\n/).length;
-  // Treat each line break like ~28 extra characters of vertical demand
-  const effectiveLength = Math.max(
-    trimmed.length,
-    trimmed.length + (explicitLines - 1) * 28
-  );
-
-  // Normalize against a roomy reference card (thiep-01: 66 * 38 = 2508)
-  const area = Math.max(900, boxWidthPct * boxHeightPct);
-  const density = effectiveLength / (area / 2508);
-
-  if (density <= 45) return { fontSizeCqw: 5.0, lineHeight: 1.48 };
-  if (density <= 90) return { fontSizeCqw: 4.35, lineHeight: 1.44 };
-  if (density <= 145) return { fontSizeCqw: 3.85, lineHeight: 1.4 };
-  if (density <= 215) return { fontSizeCqw: 3.4, lineHeight: 1.38 };
-  if (density <= 300) return { fontSizeCqw: 3.05, lineHeight: 1.35 };
-  if (density <= 400) return { fontSizeCqw: 2.75, lineHeight: 1.32 };
-  return { fontSizeCqw: 2.5, lineHeight: 1.3 };
 }
 
 export function TetGreetingCard({
@@ -84,7 +54,8 @@ export function TetGreetingCard({
         src={meta.imageSrc}
         alt={`Mẫu thiệp ${meta.name}`}
         fill
-        priority={priority}
+        loading={priority ? 'eager' : 'lazy'}
+        fetchPriority={priority ? 'high' : 'auto'}
         sizes={sizes}
         draggable={false}
         className="pointer-events-none select-none object-fill"

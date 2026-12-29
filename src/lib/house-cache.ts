@@ -12,6 +12,7 @@ export interface CachedHouseRecord {
   title: string;
   theme: HouseTheme;
   ownerGoogleSub: string | null;
+  ownerCodeVersion: number;
   lockUntilGiaoThua: boolean;
   unlockAt: string;
   isAcceptingWishes: boolean;
@@ -65,6 +66,13 @@ export async function getCachedHouseSnapshot(
     .sort({ createdAt: 1 })
     .lean();
 
+  const ownerCodeVersion =
+    typeof house.ownerCodeVersion === 'number' &&
+    Number.isInteger(house.ownerCodeVersion) &&
+    house.ownerCodeVersion >= 1
+      ? house.ownerCodeVersion
+      : 1;
+
   return {
     house: {
       id: house._id.toString(),
@@ -73,6 +81,7 @@ export async function getCachedHouseSnapshot(
       title: house.title,
       theme: house.theme as HouseTheme,
       ownerGoogleSub: house.ownerGoogleSub ?? null,
+      ownerCodeVersion,
       lockUntilGiaoThua: true,
       unlockAt: new Date(house.unlockAt).toISOString(),
       isAcceptingWishes: house.isAcceptingWishes,

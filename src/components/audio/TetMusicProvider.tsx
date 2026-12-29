@@ -1,4 +1,4 @@
-﻿'use client';
+'use client';
 
 import {
   createContext,
@@ -9,6 +9,10 @@ import {
   useRef,
   useState,
 } from 'react';
+import {
+  scheduleBackgroundTask,
+  shouldAllowPreload,
+} from '@/lib/predictive-preload';
 import {
   DEFAULT_TET_VOLUME,
   FALLBACK_TET_AUDIO_TRACKS,
@@ -27,6 +31,7 @@ interface TetMusicContextValue {
   selectTrack: (trackId: TetTrackId) => void;
   playNextRandom: () => void;
   setVolume: (nextVolume: number) => void;
+  warmTrack: (trackId?: TetTrackId) => void;
 }
 
 const TetMusicContext = createContext<TetMusicContextValue | null>(null);
@@ -70,7 +75,6 @@ export function TetMusicProvider({
       setAudioState(nextState);
     });
 
-    // Defer state sync to client effect to keep hydration deterministic.
     const initialSyncId = window.setTimeout(() => {
       setAudioState(player.getState());
     }, 0);
@@ -97,7 +101,6 @@ export function TetMusicProvider({
         target instanceof Element &&
         target.closest('[data-tet-music-control="true"]')
       ) {
-        // Let the music control handle its own click without double-toggling.
         return;
       }
       detachUnlockListeners();
@@ -123,15 +126,48 @@ export function TetMusicProvider({
       });
     }
 
-    // Attempt soft autoplay from the beginning of a random track.
-    void player.start(true).then((started) => {
-      if (!started && !userPausedRef.current) {
-        attachUnlockListeners();
-      }
-    });
+    const navWithActivation = navigator as Navigator & {
+      userActivation?: { hasBeenActive?: boolean };
+    };
+    const hasBeenActive = navWithActivation.userActivation?.hasBeenActive ?? true;
+    const isCoarsePointer =
+      typeof window.matchMedia === 'function' &&
+      window.matchMedia('(pointer: coarse)').matches;
+
+    let cancelIdleWarm: (() => void) | undefined;
+    let rafId: number | undefined;
+
+    if (!hasBeenActive && isCoarsePointer) {
+      // Mobile phones strictly block unmuted autoplay before first touch.
+      // Attach unlock listeners immediately with 0 network contention during LCP,
+      // then warm only track metadata once idle so first touch starts fast.
+      attachUnlockListeners();
+      cancelIdleWarm = scheduleBackgroundTask(() => {
+        if (!userPausedRef.current && shouldAllowPreload('idle')) {
+          player.warmMetadata();
+        }
+      }, 1800);
+    } else {
+      rafId = window.requestAnimationFrame(() => {
+        void player.start(true).then((started) => {
+          if (!started && !userPausedRef.current) {
+            attachUnlockListeners();
+            cancelIdleWarm = scheduleBackgroundTask(() => {
+              if (!userPausedRef.current && shouldAllowPreload('idle')) {
+                player.warmMetadata();
+              }
+            }, 1800);
+          }
+        });
+      });
+    }
 
     return () => {
       window.clearTimeout(initialSyncId);
+      if (rafId !== undefined) {
+        window.cancelAnimationFrame(rafId);
+      }
+      cancelIdleWarm?.();
       detachUnlockListeners();
       unsubscribe();
       player.dispose();
@@ -175,6 +211,13 @@ export function TetMusicProvider({
     playerRef.current?.setVolume(nextVolume);
   }, []);
 
+  const warmTrack = useCallback((trackId?: TetTrackId) => {
+    if (!shouldAllowPreload('intent')) {
+      return;
+    }
+    playerRef.current?.warmMetadata(trackId);
+  }, []);
+
   const currentTrack = useMemo(
     () =>
       safeTracks.find((track) => track.id === audioState.trackId) ??
@@ -192,6 +235,7 @@ export function TetMusicProvider({
       selectTrack,
       playNextRandom,
       setVolume,
+      warmTrack,
     }),
     [
       safeTracks,
@@ -202,6 +246,7 @@ export function TetMusicProvider({
       selectTrack,
       playNextRandom,
       setVolume,
+      warmTrack,
     ]
   );
 

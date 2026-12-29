@@ -31,6 +31,7 @@ interface RoomStructureProps {
 interface ThemePalette {
   wallMain: string;
   wallUpper: string;
+  shellCream: string;
   woodPrimary: string;
   woodDark: string;
   woodAccent: string;
@@ -45,6 +46,7 @@ interface ThemePalette {
   carpetMain: string;
   carpetBorder: string;
   cushionColor: string;
+  setteeCushion: string;
   slabEdge: string;
   lanternColor: string;
   panelBack: string;
@@ -55,24 +57,26 @@ interface ThemePalette {
 
 const THEME_PALETTES: Record<HouseTheme, ThemePalette> = {
   bac: {
-    wallMain: '#f1e4cf',
+    wallMain: '#f1e3cc',
     wallUpper: '#f7ecda',
-    woodPrimary: '#633b24',
+    shellCream: '#e3d3ba',
+    woodPrimary: '#633a23',
     woodDark: '#3f2314',
-    woodAccent: '#7d4d31',
+    woodAccent: '#7f4e31',
     tileBg: '#efe3cd',
-    tilePrimary: '#9e5d4a',
-    tileSecondary: '#cfb182',
-    tileAccent: '#6c7d74',
-    blossomMain: '#f48fa8',
-    blossomLight: '#ffd1de',
+    tilePrimary: '#a06450',
+    tileSecondary: '#d1b588',
+    tileAccent: '#73837a',
+    blossomMain: '#f592ac',
+    blossomLight: '#ffd6e2',
     blossomDeep: '#d9537a',
     blossomCenter: '#f4b942',
     carpetMain: '#8e1f23',
-    carpetBorder: '#d9a441',
+    carpetBorder: '#dda844',
     cushionColor: '#a32528',
-    slabEdge: '#4a3122',
-    lanternColor: '#d42729',
+    setteeCushion: '#e8d7bb',
+    slabEdge: '#cbb89b',
+    lanternColor: '#d42528',
     panelBack: '#4e2d1b',
     brass: '#d8ab4c',
     skyTop: '#161b3a',
@@ -81,6 +85,7 @@ const THEME_PALETTES: Record<HouseTheme, ThemePalette> = {
   nam: {
     wallMain: '#f6ebd5',
     wallUpper: '#fcf4e3',
+    shellCream: '#eadcc4',
     woodPrimary: '#8f5d34',
     woodDark: '#643d1f',
     woodAccent: '#b07849',
@@ -95,7 +100,8 @@ const THEME_PALETTES: Record<HouseTheme, ThemePalette> = {
     carpetMain: '#9e2a23',
     carpetBorder: '#e8b948',
     cushionColor: '#b83728',
-    slabEdge: '#6c4729',
+    setteeCushion: '#f0e2c8',
+    slabEdge: '#d8c5a6',
     lanternColor: '#e0392d',
     panelBack: '#6f4523',
     brass: '#e6b950',
@@ -105,6 +111,7 @@ const THEME_PALETTES: Record<HouseTheme, ThemePalette> = {
   xua: {
     wallMain: '#e8d4ad',
     wallUpper: '#efe0be',
+    shellCream: '#d8c39f',
     woodPrimary: '#4d281d',
     woodDark: '#301710',
     woodAccent: '#693a2a',
@@ -119,7 +126,8 @@ const THEME_PALETTES: Record<HouseTheme, ThemePalette> = {
     carpetMain: '#78191d',
     carpetBorder: '#c9973b',
     cushionColor: '#8a1e24',
-    slabEdge: '#391f17',
+    setteeCushion: '#dfc9a4',
+    slabEdge: '#bfa783',
     lanternColor: '#be2024',
     panelBack: '#391c14',
     brass: '#cfa048',
@@ -133,7 +141,7 @@ const TREE_CENTER: readonly [number, number, number] = [
   0,
   TREE_CENTER_Z,
 ];
-const TABLE_CENTER: readonly [number, number] = [0.42, 1.18];
+const TABLE_CENTER: readonly [number, number] = [0.15, 0.72];
 
 function mulberry32(seed: number): () => number {
   let t = seed >>> 0;
@@ -165,7 +173,7 @@ function createCementTileTexture(palette: ThemePalette): THREE.CanvasTexture {
       ctx.fillStyle = palette.tileBg;
       ctx.fillRect(ox, oy, tileSize, tileSize);
 
-      ctx.strokeStyle = 'rgba(72, 50, 34, 0.22)';
+      ctx.strokeStyle = 'rgba(72, 50, 34, 0.2)';
       ctx.lineWidth = 3;
       ctx.strokeRect(ox + 1.5, oy + 1.5, tileSize - 3, tileSize - 3);
 
@@ -235,7 +243,7 @@ function createCementTileTexture(palette: ThemePalette): THREE.CanvasTexture {
   const texture = new THREE.CanvasTexture(canvas);
   texture.wrapS = THREE.RepeatWrapping;
   texture.wrapT = THREE.RepeatWrapping;
-  texture.repeat.set(4, 4);
+  texture.repeat.set(4.5, 4.5);
   texture.anisotropy = 8;
   texture.colorSpace = THREE.SRGBColorSpace;
   texture.needsUpdate = true;
@@ -254,8 +262,7 @@ function createCarpetTexture(palette: ThemePalette): THREE.CanvasTexture {
     ctx.fillStyle = palette.carpetMain;
     ctx.fillRect(0, 0, w, h);
 
-    // Subtle woven fabric texture
-    ctx.fillStyle = 'rgba(255, 224, 158, 0.05)';
+    ctx.fillStyle = 'rgba(255, 224, 158, 0.055)';
     for (let y = 0; y < h; y += 4) {
       ctx.fillRect(0, y, w, 1.5);
     }
@@ -268,7 +275,6 @@ function createCarpetTexture(palette: ThemePalette): THREE.CanvasTexture {
     ctx.strokeStyle = '#f6d88b';
     ctx.strokeRect(32, 32, w - 64, h - 64);
 
-    // Key-fret border ticks
     ctx.fillStyle = palette.carpetBorder;
     for (let x = 44; x < w - 44; x += 22) {
       ctx.fillRect(x, 22, 10, 4);
@@ -336,19 +342,19 @@ function createSkyBackdropTexture(palette: ThemePalette): THREE.CanvasTexture {
   if (ctx) {
     const grad = ctx.createLinearGradient(0, 0, 0, h);
     grad.addColorStop(0, palette.skyTop);
-    grad.addColorStop(0.7, palette.skyBottom);
-    grad.addColorStop(1, '#4a325c');
+    grad.addColorStop(0.68, palette.skyBottom);
+    grad.addColorStop(1, '#523463');
     ctx.fillStyle = grad;
     ctx.fillRect(0, 0, w, h);
 
-    // Distant warm city bokeh glow along bottom horizon
+    // Distant warm festive city bokeh glow along bottom horizon
     const rand = mulberry32(2027);
-    for (let i = 0; i < 18; i += 1) {
+    for (let i = 0; i < 22; i += 1) {
       const bx = rand() * w;
-      const by = h * 0.78 + rand() * h * 0.2;
+      const by = h * 0.76 + rand() * h * 0.22;
       const br = 4 + rand() * 8;
       const bg = ctx.createRadialGradient(bx, by, 0, bx, by, br);
-      bg.addColorStop(0, 'rgba(255, 210, 130, 0.55)');
+      bg.addColorStop(0, 'rgba(255, 214, 138, 0.6)');
       bg.addColorStop(1, 'rgba(255, 190, 100, 0)');
       ctx.fillStyle = bg;
       ctx.beginPath();
@@ -356,35 +362,42 @@ function createSkyBackdropTexture(palette: ThemePalette): THREE.CanvasTexture {
       ctx.fill();
     }
 
+    // Soft painted radiant firework bursts in twilight sky (just like preview-v2!)
+    const paintedBursts: Array<[number, number, number, string]> = [
+      [78, 96, 38, '#ffd478'],
+      [172, 74, 32, '#ff8aa3'],
+      [128, 134, 24, '#ffb266'],
+    ];
+    for (const [fx, fy, fr, col] of paintedBursts) {
+      const glow = ctx.createRadialGradient(fx, fy, 2, fx, fy, fr);
+      glow.addColorStop(0, 'rgba(255, 244, 200, 0.75)');
+      glow.addColorStop(0.5, 'rgba(255, 190, 110, 0.22)');
+      glow.addColorStop(1, 'rgba(255, 180, 100, 0)');
+      ctx.fillStyle = glow;
+      ctx.beginPath();
+      ctx.arc(fx, fy, fr, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.strokeStyle = col;
+      ctx.lineWidth = 1.6;
+      for (let r = 0; r < 14; r += 1) {
+        const ang = (r / 14) * Math.PI * 2;
+        ctx.beginPath();
+        ctx.moveTo(fx + Math.cos(ang) * 4, fy + Math.sin(ang) * 4);
+        ctx.lineTo(fx + Math.cos(ang) * fr * 0.9, fy + Math.sin(ang) * fr * 0.9);
+        ctx.stroke();
+      }
+    }
+
     for (let i = 0; i < 42; i += 1) {
       const sx = rand() * w;
-      const sy = rand() * h * 0.72;
-      const sr = 0.7 + rand() * 1.5;
+      const sy = rand() * h * 0.7;
+      const sr = 0.7 + rand() * 1.4;
       ctx.fillStyle = `rgba(255, 244, 212, ${0.45 + rand() * 0.5})`;
       ctx.beginPath();
       ctx.arc(sx, sy, sr, 0, Math.PI * 2);
       ctx.fill();
     }
-
-    // Soft halo + warm crescent moon
-    const moonGlow = ctx.createRadialGradient(185, 68, 8, 185, 68, 46);
-    moonGlow.addColorStop(0, 'rgba(255, 236, 178, 0.42)');
-    moonGlow.addColorStop(1, 'rgba(255, 236, 178, 0)');
-    ctx.fillStyle = moonGlow;
-    ctx.beginPath();
-    ctx.arc(185, 68, 46, 0, Math.PI * 2);
-    ctx.fill();
-
-    ctx.save();
-    ctx.fillStyle = '#ffebb5';
-    ctx.beginPath();
-    ctx.arc(185, 68, 20, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.fillStyle = palette.skyTop;
-    ctx.beginPath();
-    ctx.arc(193, 62, 17.5, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.restore();
   }
 
   const texture = new THREE.CanvasTexture(canvas);
@@ -419,6 +432,8 @@ const carpetTextureCache = new Map<HouseTheme, THREE.CanvasTexture>();
 const skyTextureCache = new Map<HouseTheme, THREE.CanvasTexture>();
 let sharedTreeBranches: BranchSpec[] | null = null;
 let sharedPlanterPotGeo: THREE.LatheGeometry | null = null;
+let sharedFloorVaseGeo: THREE.LatheGeometry | null = null;
+let sharedKumquatPotGeo: THREE.LatheGeometry | null = null;
 let sharedStoolBodyGeo: THREE.LatheGeometry | null = null;
 let sharedLampBaseGeo: THREE.LatheGeometry | null = null;
 let sharedLampShadeGeo: THREE.LatheGeometry | null = null;
@@ -450,32 +465,71 @@ function getCachedSkyTexture(theme: HouseTheme, palette: ThemePalette): THREE.Ca
 
 function getCachedPlanterPotGeo(): THREE.LatheGeometry {
   if (sharedPlanterPotGeo) return sharedPlanterPotGeo;
+  // Refined antique blue-and-white ceramic planter matching preview-v2 proportions
   const pts = [
     new THREE.Vector2(0.002, 0.0),
-    new THREE.Vector2(0.36, 0.0),
-    new THREE.Vector2(0.42, 0.14),
-    new THREE.Vector2(0.54, 0.34),
-    new THREE.Vector2(0.56, 0.54),
-    new THREE.Vector2(0.52, 0.68),
-    new THREE.Vector2(0.56, 0.74),
-    new THREE.Vector2(0.52, 0.77),
-    new THREE.Vector2(0.46, 0.71),
-    new THREE.Vector2(0.002, 0.68),
+    new THREE.Vector2(0.32, 0.0),
+    new THREE.Vector2(0.39, 0.14),
+    new THREE.Vector2(0.49, 0.34),
+    new THREE.Vector2(0.5, 0.5),
+    new THREE.Vector2(0.46, 0.62),
+    new THREE.Vector2(0.5, 0.67),
+    new THREE.Vector2(0.46, 0.7),
+    new THREE.Vector2(0.41, 0.64),
+    new THREE.Vector2(0.002, 0.62),
   ];
   sharedPlanterPotGeo = new THREE.LatheGeometry(pts, 32);
   return sharedPlanterPotGeo;
+}
+
+function getCachedFloorVaseGeo(): THREE.LatheGeometry {
+  if (sharedFloorVaseGeo) return sharedFloorVaseGeo;
+  // Stately tall Vietnamese Lục Bình floor vase
+  const pts = [
+    new THREE.Vector2(0.002, 0.0),
+    new THREE.Vector2(0.18, 0.0),
+    new THREE.Vector2(0.16, 0.07),
+    new THREE.Vector2(0.24, 0.28),
+    new THREE.Vector2(0.27, 0.54),
+    new THREE.Vector2(0.22, 0.74),
+    new THREE.Vector2(0.12, 0.88),
+    new THREE.Vector2(0.13, 1.02),
+    new THREE.Vector2(0.19, 1.12),
+    new THREE.Vector2(0.165, 1.13),
+    new THREE.Vector2(0.1, 1.0),
+    new THREE.Vector2(0.002, 0.94),
+  ];
+  sharedFloorVaseGeo = new THREE.LatheGeometry(pts, 28);
+  return sharedFloorVaseGeo;
+}
+
+function getCachedKumquatPotGeo(): THREE.LatheGeometry {
+  if (sharedKumquatPotGeo) return sharedKumquatPotGeo;
+  const pts = [
+    new THREE.Vector2(0.002, 0.0),
+    new THREE.Vector2(0.22, 0.0),
+    new THREE.Vector2(0.27, 0.12),
+    new THREE.Vector2(0.33, 0.28),
+    new THREE.Vector2(0.31, 0.42),
+    new THREE.Vector2(0.35, 0.46),
+    new THREE.Vector2(0.32, 0.48),
+    new THREE.Vector2(0.28, 0.43),
+    new THREE.Vector2(0.002, 0.41),
+  ];
+  sharedKumquatPotGeo = new THREE.LatheGeometry(pts, 26);
+  return sharedKumquatPotGeo;
 }
 
 function getCachedStoolBodyGeo(): THREE.LatheGeometry {
   if (sharedStoolBodyGeo) return sharedStoolBodyGeo;
   const pts = [
     new THREE.Vector2(0.002, 0.0),
-    new THREE.Vector2(0.32, 0.0),
-    new THREE.Vector2(0.34, 0.04),
-    new THREE.Vector2(0.28, 0.14),
-    new THREE.Vector2(0.33, 0.24),
-    new THREE.Vector2(0.31, 0.28),
-    new THREE.Vector2(0.002, 0.28),
+    new THREE.Vector2(0.29, 0.0),
+    new THREE.Vector2(0.31, 0.05),
+    new THREE.Vector2(0.25, 0.18),
+    new THREE.Vector2(0.3, 0.31),
+    new THREE.Vector2(0.28, 0.35),
+    new THREE.Vector2(0.002, 0.35),
   ];
   sharedStoolBodyGeo = new THREE.LatheGeometry(pts, 24);
   return sharedStoolBodyGeo;
@@ -485,23 +539,23 @@ function getCachedLampGeos(): { base: THREE.LatheGeometry; shade: THREE.LatheGeo
   if (!sharedLampBaseGeo) {
     const pts = [
       new THREE.Vector2(0.002, 0.0),
-      new THREE.Vector2(0.11, 0.0),
-      new THREE.Vector2(0.155, 0.095),
-      new THREE.Vector2(0.148, 0.195),
-      new THREE.Vector2(0.095, 0.275),
-      new THREE.Vector2(0.052, 0.32),
-      new THREE.Vector2(0.002, 0.32),
+      new THREE.Vector2(0.12, 0.0),
+      new THREE.Vector2(0.165, 0.11),
+      new THREE.Vector2(0.155, 0.22),
+      new THREE.Vector2(0.1, 0.31),
+      new THREE.Vector2(0.055, 0.36),
+      new THREE.Vector2(0.002, 0.36),
     ];
     sharedLampBaseGeo = new THREE.LatheGeometry(pts, 22);
   }
   if (!sharedLampShadeGeo) {
     const pts = [
-      new THREE.Vector2(0.27, 0.0),
-      new THREE.Vector2(0.24, 0.11),
-      new THREE.Vector2(0.2, 0.23),
-      new THREE.Vector2(0.155, 0.33),
-      new THREE.Vector2(0.142, 0.33),
-      new THREE.Vector2(0.255, 0.0),
+      new THREE.Vector2(0.29, 0.0),
+      new THREE.Vector2(0.255, 0.13),
+      new THREE.Vector2(0.21, 0.26),
+      new THREE.Vector2(0.165, 0.38),
+      new THREE.Vector2(0.152, 0.38),
+      new THREE.Vector2(0.275, 0.0),
     ];
     sharedLampShadeGeo = new THREE.LatheGeometry(pts, 24);
   }
@@ -532,131 +586,152 @@ function getCachedTreeBranches(): BranchSpec[] {
     endR: number;
     isSubTwig: boolean;
   }[] = [
-    // Main S-curved gnarled trunk tapering gracefully into upper crown
+    // Slender gnarly S-curved bonsai trunk
     {
-      startR: 0.175,
-      endR: 0.036,
+      startR: 0.145,
+      endR: 0.024,
       isSubTwig: false,
       points: [
-        new THREE.Vector3(0, 0.72, 0),
-        new THREE.Vector3(-0.08, 1.24, 0.06),
-        new THREE.Vector3(0.08, 1.88, -0.05),
-        new THREE.Vector3(-0.05, 2.58, 0.06),
-        new THREE.Vector3(0.04, 3.28, -0.04),
-        new THREE.Vector3(0.02, 3.74, 0.02),
-      ],
-    },
-    {
-      startR: 0.085,
-      endR: 0.018,
-      isSubTwig: false,
-      points: [
-        new THREE.Vector3(0.02, 1.68, 0.02),
-        new THREE.Vector3(0.48, 1.92, 0.36),
-        new THREE.Vector3(0.95, 2.02, 0.72),
-        new THREE.Vector3(1.34, 2.18, 0.9),
-      ],
-    },
-    {
-      startR: 0.082,
-      endR: 0.018,
-      isSubTwig: false,
-      points: [
-        new THREE.Vector3(-0.05, 1.82, 0.03),
-        new THREE.Vector3(-0.56, 2.04, 0.4),
-        new THREE.Vector3(-0.98, 2.22, 0.72),
-        new THREE.Vector3(-1.28, 2.42, 0.86),
-      ],
-    },
-    {
-      startR: 0.078,
-      endR: 0.016,
-      isSubTwig: false,
-      points: [
-        new THREE.Vector3(0.05, 2.12, -0.02),
-        new THREE.Vector3(0.6, 2.42, -0.32),
-        new THREE.Vector3(1.06, 2.74, -0.62),
-        new THREE.Vector3(1.36, 2.98, -0.78),
-      ],
-    },
-    {
-      startR: 0.072,
-      endR: 0.016,
-      isSubTwig: false,
-      points: [
-        new THREE.Vector3(-0.02, 2.28, 0.04),
-        new THREE.Vector3(-0.48, 2.62, -0.38),
-        new THREE.Vector3(-0.9, 2.95, -0.68),
+        new THREE.Vector3(0, 0.65, 0),
+        new THREE.Vector3(-0.07, 1.2, 0.05),
+        new THREE.Vector3(0.07, 1.85, -0.05),
+        new THREE.Vector3(-0.04, 2.55, 0.05),
+        new THREE.Vector3(0.04, 3.25, -0.03),
+        new THREE.Vector3(0.01, 3.78, 0.01),
       ],
     },
     {
       startR: 0.068,
-      endR: 0.015,
+      endR: 0.013,
       isSubTwig: false,
       points: [
-        new THREE.Vector3(0.02, 2.58, 0.02),
-        new THREE.Vector3(0.44, 3.02, 0.46),
-        new THREE.Vector3(0.84, 3.4, 0.72),
+        new THREE.Vector3(0.02, 1.65, 0.02),
+        new THREE.Vector3(0.46, 1.9, 0.34),
+        new THREE.Vector3(0.94, 2.02, 0.7),
+        new THREE.Vector3(1.32, 2.22, 0.88),
+      ],
+    },
+    {
+      startR: 0.064,
+      endR: 0.013,
+      isSubTwig: false,
+      points: [
+        new THREE.Vector3(-0.05, 1.8, 0.03),
+        new THREE.Vector3(-0.54, 2.02, 0.38),
+        new THREE.Vector3(-0.96, 2.22, 0.7),
+        new THREE.Vector3(-1.26, 2.44, 0.84),
       ],
     },
     {
       startR: 0.062,
-      endR: 0.014,
+      endR: 0.012,
       isSubTwig: false,
       points: [
-        new THREE.Vector3(-0.04, 2.72, 0.0),
-        new THREE.Vector3(-0.36, 3.18, 0.34),
-        new THREE.Vector3(-0.68, 3.55, 0.52),
+        new THREE.Vector3(0.05, 2.1, -0.02),
+        new THREE.Vector3(0.58, 2.42, -0.32),
+        new THREE.Vector3(1.04, 2.74, -0.62),
+        new THREE.Vector3(1.34, 3.0, -0.78),
       ],
     },
     {
       startR: 0.056,
-      endR: 0.013,
+      endR: 0.012,
       isSubTwig: false,
       points: [
-        new THREE.Vector3(0.03, 2.92, -0.02),
+        new THREE.Vector3(-0.02, 2.26, 0.04),
+        new THREE.Vector3(-0.48, 2.6, -0.38),
+        new THREE.Vector3(-0.92, 2.98, -0.68),
+      ],
+    },
+    {
+      startR: 0.054,
+      endR: 0.011,
+      isSubTwig: false,
+      points: [
+        new THREE.Vector3(0.02, 2.55, 0.02),
+        new THREE.Vector3(0.42, 3.0, 0.45),
+        new THREE.Vector3(0.82, 3.42, 0.72),
+      ],
+    },
+    {
+      startR: 0.05,
+      endR: 0.011,
+      isSubTwig: false,
+      points: [
+        new THREE.Vector3(-0.04, 2.7, 0.0),
+        new THREE.Vector3(-0.36, 3.16, 0.34),
+        new THREE.Vector3(-0.68, 3.58, 0.52),
+      ],
+    },
+    {
+      startR: 0.046,
+      endR: 0.01,
+      isSubTwig: false,
+      points: [
+        new THREE.Vector3(0.03, 2.9, -0.02),
         new THREE.Vector3(0.24, 3.36, -0.36),
-        new THREE.Vector3(0.48, 3.76, -0.56),
+        new THREE.Vector3(0.48, 3.78, -0.56),
       ],
     },
+    // Delicate outer spring twigs
     {
-      startR: 0.038,
-      endR: 0.009,
+      startR: 0.028,
+      endR: 0.006,
       isSubTwig: true,
       points: [
-        new THREE.Vector3(0.82, 2.0, 0.62),
+        new THREE.Vector3(0.8, 1.98, 0.6),
         new THREE.Vector3(1.12, 2.42, 0.42),
-        new THREE.Vector3(1.28, 2.74, 0.24),
+        new THREE.Vector3(1.3, 2.76, 0.24),
       ],
     },
     {
-      startR: 0.036,
-      endR: 0.009,
+      startR: 0.028,
+      endR: 0.006,
       isSubTwig: true,
       points: [
-        new THREE.Vector3(-0.78, 2.15, 0.56),
-        new THREE.Vector3(-0.66, 2.66, 0.88),
-        new THREE.Vector3(-0.48, 2.98, 1.02),
+        new THREE.Vector3(-0.76, 2.14, 0.55),
+        new THREE.Vector3(-0.64, 2.66, 0.88),
+        new THREE.Vector3(-0.46, 3.0, 1.02),
       ],
     },
     {
-      startR: 0.034,
-      endR: 0.008,
+      startR: 0.026,
+      endR: 0.006,
       isSubTwig: true,
       points: [
-        new THREE.Vector3(0.48, 2.98, 0.42),
+        new THREE.Vector3(0.46, 2.96, 0.42),
         new THREE.Vector3(0.18, 3.56, 0.58),
-        new THREE.Vector3(-0.06, 3.9, 0.62),
+        new THREE.Vector3(-0.06, 3.92, 0.62),
       ],
     },
     {
-      startR: 0.034,
-      endR: 0.008,
+      startR: 0.026,
+      endR: 0.006,
       isSubTwig: true,
       points: [
         new THREE.Vector3(0.55, 2.4, -0.28),
         new THREE.Vector3(0.22, 2.86, -0.68),
-        new THREE.Vector3(0.02, 3.26, -0.92),
+        new THREE.Vector3(0.02, 3.28, -0.92),
+      ],
+    },
+    {
+      startR: 0.024,
+      endR: 0.006,
+      isSubTwig: true,
+      points: [
+        new THREE.Vector3(-0.35, 3.12, 0.32),
+        new THREE.Vector3(-0.75, 3.4, 0.15),
+        new THREE.Vector3(-1.02, 3.62, -0.05),
+      ],
+    },
+    {
+      startR: 0.024,
+      endR: 0.006,
+      isSubTwig: true,
+      points: [
+        new THREE.Vector3(0.32, 3.2, -0.24),
+        new THREE.Vector3(0.68, 3.56, 0.05),
+        new THREE.Vector3(0.95, 3.82, 0.18),
       ],
     },
   ];
@@ -685,42 +760,37 @@ function FestiveTree({
   const fairyLightMatRef = useRef<THREE.MeshStandardMaterial>(null);
 
   const ceramicTex = useMemo(() => getPorcelainBlueWhiteTexture('pot'), []);
-  const barkTex = useMemo(() => getWoodGrainTexture('#523424', '#331e13', '#6b4632'), []);
+  const barkTex = useMemo(() => getWoodGrainTexture('#4e3020', '#2e1a10', '#66412d'), []);
   const shadowTex = useMemo(() => getContactShadowTexture(), []);
   const potGeo = useMemo(() => getCachedPlanterPotGeo(), []);
   const petalGeometry = useMemo(() => getCuppedBlossomGeometry(), []);
   const leafGeometry = useMemo(() => getLeafGeometry(), []);
   const branches = useMemo<BranchSpec[]>(() => getCachedTreeBranches(), []);
 
+  // 620 dainty, lacy preview-v2 5-petal blossoms clustered organically along twigs
   const blossomPoints = useMemo<BlossomPoint[]>(() => {
     const rand = mulberry32(99173);
-    const totalMax = 440;
+    const totalMax = 620;
     const points: BlossomPoint[] = [];
     const usableBranches = branches.slice(1);
 
     for (let i = 0; i < totalMax; i += 1) {
       const branch = usableBranches[i % usableBranches.length];
-      const t = branch.isSubTwig
-        ? 0.2 + rand() * 0.8
-        : 0.24 + rand() * 0.76;
+      const t = branch.isSubTwig ? 0.16 + rand() * 0.84 : 0.2 + rand() * 0.8;
       const anchor = branch.curve.getPoint(t);
 
-      const spread = branch.isSubTwig ? 0.24 : 0.34;
+      const spread = branch.isSubTwig ? 0.21 : 0.3;
       const theta = rand() * Math.PI * 2;
       const phi = Math.acos(2 * rand() - 1);
-      const r = 0.08 + Math.pow(rand(), 0.75) * spread;
+      const r = 0.05 + Math.pow(rand(), 0.72) * spread;
       const px = anchor.x + r * Math.sin(phi) * Math.cos(theta);
-      const py = THREE.MathUtils.clamp(anchor.y + r * Math.cos(phi) * 0.78, 1.48, 4.08);
+      const py = THREE.MathUtils.clamp(anchor.y + r * Math.cos(phi) * 0.78, 1.44, 4.18);
       const pz = anchor.z + r * Math.sin(phi) * Math.sin(theta);
 
       points.push({
         position: [px, py, pz],
-        scale: 0.72 + rand() * 0.62,
-        rot: [
-          (rand() - 0.5) * 1.4,
-          rand() * Math.PI * 2,
-          (rand() - 0.5) * 1.4,
-        ],
+        scale: 0.42 + rand() * 0.32,
+        rot: [(rand() - 0.5) * 1.6, rand() * Math.PI * 2, (rand() - 0.5) * 1.6],
         colorVariant: (i % 3) as 0 | 1 | 2,
       });
     }
@@ -731,12 +801,12 @@ function FestiveTree({
     const rand = mulberry32(55123);
     const list: BudOrLeafPoint[] = [];
     const usableBranches = branches.slice(1);
-    for (let i = 0; i < 90; i += 1) {
+    for (let i = 0; i < 120; i += 1) {
       const branch = usableBranches[i % usableBranches.length];
-      const t = 0.35 + rand() * 0.65;
+      const t = 0.3 + rand() * 0.7;
       const anchor = branch.curve.getPoint(t);
       const isLeaf = i % 2 === 0;
-      const spread = 0.22;
+      const spread = 0.2;
       list.push({
         position: [
           anchor.x + (rand() - 0.5) * spread * 2,
@@ -744,7 +814,7 @@ function FestiveTree({
           anchor.z + (rand() - 0.5) * spread * 2,
         ],
         rot: [rand() * Math.PI, rand() * Math.PI, rand() * Math.PI],
-        scale: 0.78 + rand() * 0.52,
+        scale: 0.52 + rand() * 0.34,
         isLeaf,
       });
     }
@@ -752,10 +822,10 @@ function FestiveTree({
   }, [branches]);
 
   const visibleBlossomCount = useMemo(() => {
-    if (cozyLevel === 0) return 190;
-    if (cozyLevel === 1) return 280;
-    if (cozyLevel === 2) return 360;
-    return 440;
+    if (cozyLevel === 0) return 260;
+    if (cozyLevel === 1) return 380;
+    if (cozyLevel === 2) return 500;
+    return 620;
   }, [cozyLevel]);
 
   useEffect(() => {
@@ -809,7 +879,7 @@ function FestiveTree({
 
     const dummy = new THREE.Object3D();
     const budLimit = Math.round(
-      (visibleBlossomCount / blossomPoints.length) * 45
+      (visibleBlossomCount / blossomPoints.length) * 60
     );
     let bIdx = 0;
     let lIdx = 0;
@@ -819,7 +889,7 @@ function FestiveTree({
         if (lIdx < budLimit) {
           dummy.position.set(item.position[0], item.position[1], item.position[2]);
           dummy.rotation.set(item.rot[0], item.rot[1], item.rot[2]);
-          dummy.scale.setScalar(item.scale * 0.92);
+          dummy.scale.setScalar(item.scale * 0.85);
         } else {
           dummy.position.set(0, -100, 0);
           dummy.scale.setScalar(0.0001);
@@ -848,12 +918,12 @@ function FestiveTree({
 
   const fairyPoints = useMemo<[number, number, number][]>(() => {
     const pts: [number, number, number][] = [];
-    const count = 36;
+    const count = 42;
     for (let i = 0; i < count; i += 1) {
       const t = i / (count - 1);
-      const y = 1.62 + t * 2.15;
-      const radius = 0.85 + Math.sin(t * Math.PI) * 0.48;
-      const angle = t * Math.PI * 5.2 + 0.4;
+      const y = 1.56 + t * 2.24;
+      const radius = 0.78 + Math.sin(t * Math.PI) * 0.5;
+      const angle = t * Math.PI * 5.6 + 0.4;
       pts.push([Math.cos(angle) * radius, y, Math.sin(angle) * radius]);
     }
     return pts;
@@ -875,44 +945,58 @@ function FestiveTree({
 
   useFrame(({ clock }) => {
     if (fairyLightMatRef.current) {
-      const pulse = 1.7 + Math.sin(clock.getElapsedTime() * 2.6) * 0.48;
+      const pulse = 1.75 + Math.sin(clock.elapsedTime * 2.6) * 0.45;
       fairyLightMatRef.current.emissiveIntensity = pulse;
     }
   });
 
+  // Scattered fallen blossom petals resting softly on the floor around the tree
+  const fallenPetals = useMemo(
+    () => [
+      { x: 0.68, z: 0.45, ry: 0.4, s: 0.7 },
+      { x: 0.85, z: -0.22, ry: 1.2, s: 0.6 },
+      { x: -0.62, z: 0.68, ry: 2.1, s: 0.68 },
+      { x: 0.22, z: 0.92, ry: 0.9, s: 0.55 },
+      { x: -0.78, z: -0.35, ry: 1.8, s: 0.65 },
+      { x: 0.52, z: -0.68, ry: 0.2, s: 0.62 },
+      { x: 1.05, z: 0.25, ry: 2.6, s: 0.58 },
+      { x: -0.35, z: 0.82, ry: 1.5, s: 0.65 },
+    ],
+    []
+  );
+
   return (
     <group position={[TREE_CENTER[0], TREE_CENTER[1], TREE_CENTER[2]]}>
-      {/* Soft baked contact shadow under planter stand */}
       <mesh position={[0, 0.005, 0]} rotation={[-Math.PI / 2, 0, 0]}>
-        <planeGeometry args={[1.65, 1.65]} />
-        <meshBasicMaterial map={shadowTex} transparent depthWrite={false} opacity={0.78} />
+        <planeGeometry args={[1.55, 1.55]} />
+        <meshBasicMaterial map={shadowTex} transparent depthWrite={false} opacity={0.76} />
       </mesh>
 
-      {/* Carved rosewood pot stand */}
-      <mesh position={[0, 0.06, 0]} castShadow receiveShadow>
-        <cylinderGeometry args={[0.45, 0.52, 0.12, 24]} />
+      {/* Carved wooden pot stand */}
+      <mesh position={[0, 0.055, 0]} castShadow receiveShadow>
+        <cylinderGeometry args={[0.4, 0.46, 0.11, 24]} />
         <meshStandardMaterial color={palette.woodDark} roughness={0.48} />
       </mesh>
 
-      {/* Bulbous glazed Bát Tràng ceramic planter pot (chậu gốm men lam) */}
-      <mesh geometry={potGeo} position={[0, 0.1, 0]} castShadow receiveShadow>
-        <meshStandardMaterial map={ceramicTex} roughness={0.16} metalness={0.08} />
+      {/* Refined bulbous glazed Bát Tràng ceramic planter pot */}
+      <mesh geometry={potGeo} position={[0, 0.09, 0]} castShadow receiveShadow>
+        <meshStandardMaterial map={ceramicTex} roughness={0.18} metalness={0.08} />
       </mesh>
-      <mesh position={[0, 0.855, 0]} rotation={[Math.PI / 2, 0, 0]}>
-        <torusGeometry args={[0.535, 0.016, 8, 32]} />
+      <mesh position={[0, 0.775, 0]} rotation={[Math.PI / 2, 0, 0]}>
+        <torusGeometry args={[0.475, 0.014, 8, 32]} />
         <meshStandardMaterial color={palette.brass} roughness={0.22} metalness={0.78} />
       </mesh>
 
-      {/* Rich soil + lush layered moss mounds + river pebbles */}
-      <mesh position={[0, 0.78, 0]} receiveShadow>
-        <cylinderGeometry args={[0.48, 0.48, 0.05, 22]} />
+      {/* Rich soil + moss mounds + pebbles */}
+      <mesh position={[0, 0.71, 0]} receiveShadow>
+        <cylinderGeometry args={[0.43, 0.43, 0.05, 22]} />
         <meshStandardMaterial color="#3c2a1f" roughness={0.95} />
       </mesh>
       {[
-        [0.18, 0.815, 0.16, 0.15, '#587d43'],
-        [-0.2, 0.815, -0.13, 0.16, '#4e713c'],
-        [-0.08, 0.805, 0.24, 0.12, '#628a49'],
-        [0.22, 0.805, -0.18, 0.11, '#52773e'],
+        [0.16, 0.745, 0.14, 0.14, '#587d43'],
+        [-0.18, 0.745, -0.12, 0.15, '#4e713c'],
+        [-0.07, 0.735, 0.21, 0.11, '#628a49'],
+        [0.2, 0.735, -0.16, 0.1, '#52773e'],
       ].map(([x, y, z, r, col], idx) => (
         <mesh
           key={`moss-${idx}`}
@@ -924,9 +1008,9 @@ function FestiveTree({
         </mesh>
       ))}
       {[
-        [0.3, 0.805, 0.04, 0.055],
-        [-0.28, 0.805, 0.12, 0.048],
-        [0.05, 0.805, -0.28, 0.052],
+        [0.26, 0.735, 0.04, 0.048],
+        [-0.25, 0.735, 0.1, 0.042],
+        [0.05, 0.735, -0.25, 0.046],
       ].map(([x, y, z, r], idx) => (
         <mesh key={`pebble-${idx}`} position={[x, y, z]} scale={[1.2, 0.55, 0.95]}>
           <sphereGeometry args={[r, 8, 6]} />
@@ -934,9 +1018,9 @@ function FestiveTree({
         </mesh>
       ))}
 
-      {/* Sculpted woody root flare + 12 tapered gnarly branches/twigs */}
-      <mesh position={[0, 0.85, 0]} castShadow receiveShadow>
-        <cylinderGeometry args={[0.165, 0.28, 0.26, 14]} />
+      {/* Root flare + 14 slender gnarled tapered branches */}
+      <mesh position={[0, 0.78, 0]} castShadow receiveShadow>
+        <cylinderGeometry args={[0.14, 0.24, 0.24, 14]} />
         <meshStandardMaterial map={barkTex} roughness={0.86} />
       </mesh>
       {branches.map((branch, idx) => (
@@ -945,7 +1029,7 @@ function FestiveTree({
         </mesh>
       ))}
 
-      {/* True sculpted cupped 5-petal Peach/Apricot blossoms */}
+      {/* 620 delicate dainty cupped 5-petal blossoms */}
       <instancedMesh
         ref={blossomRef}
         args={[petalGeometry, undefined, blossomPoints.length]}
@@ -962,30 +1046,273 @@ function FestiveTree({
         />
       </instancedMesh>
 
-      {/* Unopened crimson/amber flower buds */}
-      <instancedMesh ref={budRef} args={[undefined, undefined, 45]}>
-        <sphereGeometry args={[0.05, 8, 8]} />
+      <instancedMesh ref={budRef} args={[undefined, undefined, 60]}>
+        <sphereGeometry args={[0.048, 8, 8]} />
         <meshStandardMaterial color={palette.blossomDeep} roughness={0.44} />
       </instancedMesh>
-
-      {/* True sculpted green spring leaf tips (lộc non) */}
-      <instancedMesh ref={leafRef} args={[leafGeometry, undefined, 45]}>
+      <instancedMesh ref={leafRef} args={[leafGeometry, undefined, 60]}>
         <meshStandardMaterial color="#67a84f" roughness={0.5} />
       </instancedMesh>
 
-      {/* Cozy Level 2+: Glowing golden fairy-light beads draped around canopy */}
+      {/* Cozy Level 2+: Delicate glowing golden fairy-light beads */}
       {cozyLevel >= 2 && (
         <instancedMesh ref={fairyRef} args={[undefined, undefined, fairyPoints.length]}>
-          <sphereGeometry args={[0.048, 8, 8]} />
+          <sphereGeometry args={[0.036, 8, 8]} />
           <meshStandardMaterial
             ref={fairyLightMatRef}
-            color="#fff4c4"
+            color="#fff6cc"
             emissive="#ffbd44"
-            emissiveIntensity={1.9}
+            emissiveIntensity={1.95}
             toneMapped={false}
           />
         </instancedMesh>
       )}
+
+      {/* EXTRA DECOR: Festive wrapped Tết gift boxes (Hộp Quà Tết) nestled by tree pot */}
+      <group position={[0.56, 0, 0.54]} rotation={[0, 0.35, 0]}>
+        <mesh position={[0, 0.14, 0]} castShadow receiveShadow>
+          <boxGeometry args={[0.34, 0.28, 0.28]} />
+          <meshStandardMaterial color="#be1b22" roughness={0.36} />
+        </mesh>
+        <mesh position={[0, 0.285, 0]} castShadow>
+          <boxGeometry args={[0.36, 0.05, 0.3]} />
+          <meshStandardMaterial color="#d4232a" roughness={0.34} />
+        </mesh>
+        {/* Cross gold ribbons + bow */}
+        <mesh position={[0, 0.155, 0]}>
+          <boxGeometry args={[0.366, 0.312, 0.042]} />
+          <meshStandardMaterial color="#f2c44c" metalness={0.68} roughness={0.26} />
+        </mesh>
+        <mesh position={[0, 0.155, 0]}>
+          <boxGeometry args={[0.042, 0.312, 0.306]} />
+          <meshStandardMaterial color="#f2c44c" metalness={0.68} roughness={0.26} />
+        </mesh>
+        <mesh position={[-0.042, 0.33, 0]} rotation={[0, 0, 0.35]} scale={[1.2, 0.65, 0.65]}>
+          <torusGeometry args={[0.035, 0.012, 8, 14]} />
+          <meshStandardMaterial color="#f7cd58" metalness={0.68} roughness={0.25} />
+        </mesh>
+        <mesh position={[0.042, 0.33, 0]} rotation={[0, 0, -0.35]} scale={[1.2, 0.65, 0.65]}>
+          <torusGeometry args={[0.035, 0.012, 8, 14]} />
+          <meshStandardMaterial color="#f7cd58" metalness={0.68} roughness={0.25} />
+        </mesh>
+      </group>
+      {/* Smaller golden gift box beside it */}
+      <group position={[0.18, 0, 0.72]} rotation={[0, -0.25, 0]}>
+        <mesh position={[0, 0.1, 0]} castShadow receiveShadow>
+          <boxGeometry args={[0.24, 0.2, 0.22]} />
+          <meshStandardMaterial color="#e8b842" metalness={0.42} roughness={0.32} />
+        </mesh>
+        <mesh position={[0, 0.1, 0]}>
+          <boxGeometry args={[0.248, 0.208, 0.036]} />
+          <meshStandardMaterial color="#cc1c24" roughness={0.38} />
+        </mesh>
+        <mesh position={[0, 0.1, 0]}>
+          <boxGeometry args={[0.036, 0.208, 0.228]} />
+          <meshStandardMaterial color="#cc1c24" roughness={0.38} />
+        </mesh>
+      </group>
+
+      {/* EXTRA DECOR: Scattered fallen blossom petals resting on floor tiles */}
+      {fallenPetals.map((fp, i) => (
+        <mesh
+          key={`fp-${i}`}
+          position={[fp.x, 0.008, fp.z]}
+          rotation={[0, fp.ry, 0]}
+          scale={[fp.s, 0.15, fp.s * 0.7]}
+        >
+          <sphereGeometry args={[0.065, 6, 5]} />
+          <meshStandardMaterial color={palette.blossomLight} roughness={0.55} />
+        </mesh>
+      ))}
+    </group>
+  );
+}
+
+/** EXTRA DECOR: Potted Golden Kumquat Tree (Chậu Quất Cảnh Tài Lộc) framing the right side */
+function GoldenKumquatTree({
+  position,
+  palette,
+}: {
+  position: [number, number, number];
+  palette: ThemePalette;
+}) {
+  const potGeo = useMemo(() => getCachedKumquatPotGeo(), []);
+  const shadowTex = useMemo(() => getContactShadowTexture(), []);
+
+  // 24 ripe glossy golden-orange kumquats sitting proudly ON the outer canopy surface!
+  const kumquats = useMemo<Array<[number, number, number]>>(
+    () => [
+      [0.3, 0.88, 0.24],
+      [-0.24, 0.9, 0.28],
+      [0.06, 0.92, 0.36],
+      [0.36, 0.98, 0.0],
+      [-0.32, 0.96, 0.06],
+      [0.26, 1.06, 0.26],
+      [-0.18, 1.08, 0.28],
+      [0.08, 1.12, 0.34],
+      [0.34, 1.14, -0.14],
+      [-0.28, 1.12, -0.18],
+      [0.2, 1.24, 0.2],
+      [-0.16, 1.26, 0.22],
+      [0.02, 1.28, 0.28],
+      [0.26, 1.28, -0.1],
+      [-0.22, 1.3, -0.12],
+      [0.14, 1.42, 0.14],
+      [-0.12, 1.44, 0.14],
+      [0.18, 1.46, -0.08],
+      [-0.14, 1.48, -0.06],
+      [0.02, 1.56, 0.12],
+      [0.08, 1.62, -0.02],
+      [-0.06, 1.64, 0.02],
+      [0.22, 0.86, -0.26],
+      [-0.12, 0.94, -0.32],
+    ],
+    []
+  );
+
+  return (
+    <group position={position}>
+      <mesh position={[0, 0.005, 0]} rotation={[-Math.PI / 2, 0, 0]}>
+        <planeGeometry args={[1.15, 1.15]} />
+        <meshBasicMaterial map={shadowTex} transparent depthWrite={false} opacity={0.72} />
+      </mesh>
+      <mesh position={[0, 0.04, 0]} castShadow receiveShadow>
+        <cylinderGeometry args={[0.25, 0.29, 0.08, 18]} />
+        <meshStandardMaterial color={palette.woodDark} roughness={0.48} />
+      </mesh>
+      {/* Glossy crimson-gold ceramic kumquat planter */}
+      <mesh geometry={potGeo} position={[0, 0.07, 0]} castShadow receiveShadow>
+        <meshStandardMaterial color="#b31b22" roughness={0.22} metalness={0.08} />
+      </mesh>
+      <mesh position={[0, 0.53, 0]} rotation={[Math.PI / 2, 0, 0]}>
+        <torusGeometry args={[0.33, 0.014, 8, 26]} />
+        <meshStandardMaterial color={palette.brass} metalness={0.76} roughness={0.24} />
+      </mesh>
+      <mesh position={[0, 0.34, 0]} rotation={[Math.PI / 2, 0, 0]}>
+        <torusGeometry args={[0.325, 0.018, 8, 26]} />
+        <meshStandardMaterial color="#f2c44c" metalness={0.68} roughness={0.26} />
+      </mesh>
+      <mesh position={[0, 0.5, 0]}>
+        <cylinderGeometry args={[0.28, 0.28, 0.04, 18]} />
+        <meshStandardMaterial color="#3c2a1f" roughness={0.95} />
+      </mesh>
+      <mesh position={[0, 0.72, 0]} castShadow>
+        <cylinderGeometry args={[0.036, 0.062, 0.44, 10]} />
+        <meshStandardMaterial color="#523522" roughness={0.85} />
+      </mesh>
+      {/* Sculpted tapered emerald kumquat foliage clusters (sized so fruits shine outside!) */}
+      {[
+        [0, 0.96, 0, 0.28, '#286330'],
+        [0.16, 1.0, 0.12, 0.2, '#347a3a'],
+        [-0.16, 1.02, 0.12, 0.2, '#2d6e35'],
+        [0.15, 1.04, -0.13, 0.19, '#24592b'],
+        [-0.15, 1.04, -0.12, 0.19, '#2f7337'],
+        [0, 1.22, 0.03, 0.23, '#38853e'],
+        [0.08, 1.38, -0.02, 0.17, '#3f9144'],
+        [-0.07, 1.48, 0.02, 0.14, '#479e4a'],
+        [0.0, 1.58, 0.0, 0.1, '#4ea850'],
+      ].map(([x, y, z, r, col], idx) => (
+        <mesh key={`fol-${idx}`} position={[x as number, y as number, z as number]} castShadow receiveShadow>
+          <icosahedronGeometry args={[r as number, 1]} />
+          <meshStandardMaterial color={col as string} roughness={0.62} flatShading />
+        </mesh>
+      ))}
+      {/* 24 vibrant glossy golden-orange kumquats gleaming outside the foliage */}
+      {kumquats.map(([x, y, z], idx) => (
+        <mesh key={`kq-${idx}`} position={[x, y, z]} scale={[0.92, 1.12, 0.92]} castShadow>
+          <sphereGeometry args={[0.058, 12, 10]} />
+          <meshStandardMaterial
+            color={idx % 3 === 0 ? '#ffa81c' : '#ff8212'}
+            emissive="#d95b00"
+            emissiveIntensity={0.2}
+            roughness={0.2}
+          />
+        </mesh>
+      ))}
+      {/* Tiny crimson lucky charm hanging from kumquat tree */}
+      <mesh position={[0.28, 1.02, 0.26]} rotation={[0, 0.4, 0.08]}>
+        <boxGeometry args={[0.075, 0.115, 0.014]} />
+        <meshStandardMaterial color="#d42026" roughness={0.38} />
+      </mesh>
+    </group>
+  );
+}
+
+/** EXTRA DECOR: Tall Bát Tràng Blue-and-White Porcelain Floor Vase on Carved Rosewood Stand */
+function CornerPorcelainFloorVase({
+  position,
+  palette,
+}: {
+  position: [number, number, number];
+  palette: ThemePalette;
+}) {
+  const vaseGeo = useMemo(() => getCachedFloorVaseGeo(), []);
+  const porcelainTex = useMemo(() => getPorcelainBlueWhiteTexture('vase'), []);
+  const woodTex = useMemo(
+    () => getWoodGrainTexture(palette.woodPrimary, palette.woodDark, palette.woodAccent),
+    [palette.woodPrimary, palette.woodDark, palette.woodAccent]
+  );
+  const blossomGeo = useMemo(() => getCuppedBlossomGeometry(), []);
+  const shadowTex = useMemo(() => getContactShadowTexture(), []);
+
+  return (
+    <group position={position}>
+      <mesh position={[0, 0.005, 0]} rotation={[-Math.PI / 2, 0, 0]}>
+        <planeGeometry args={[1.05, 1.05]} />
+        <meshBasicMaterial map={shadowTex} transparent depthWrite={false} opacity={0.7} />
+      </mesh>
+      {/* Carved rosewood square đôn stand (height 0.56) */}
+      <mesh position={[0, 0.54, 0]} castShadow receiveShadow>
+        <boxGeometry args={[0.56, 0.06, 0.56]} />
+        <meshStandardMaterial map={woodTex} roughness={0.4} />
+      </mesh>
+      <mesh position={[0, 0.16, 0]} castShadow>
+        <boxGeometry args={[0.44, 0.035, 0.44]} />
+        <meshStandardMaterial color={palette.woodDark} roughness={0.5} />
+      </mesh>
+      {[
+        [-0.22, 0.27, -0.22],
+        [0.22, 0.27, -0.22],
+        [-0.22, 0.27, 0.22],
+        [0.22, 0.27, 0.22],
+      ].map(([x, y, z], i) => (
+        <mesh key={i} position={[x, y, z]} castShadow>
+          <boxGeometry args={[0.065, 0.54, 0.065]} />
+          <meshStandardMaterial color={palette.woodDark} roughness={0.46} />
+        </mesh>
+      ))}
+      {/* Tall cobalt blue-and-white Lục Bình porcelain floor vase */}
+      <mesh geometry={vaseGeo} position={[0, 0.57, 0]} castShadow receiveShadow>
+        <meshStandardMaterial map={porcelainTex} roughness={0.14} metalness={0.05} />
+      </mesh>
+      {/* Slender golden-blossom twigs rising gracefully */}
+      {[
+        { pos: [-0.04, 1.92, 0.02] as [number, number, number], rot: [0.1, 0, 0.24] as [number, number, number], h: 0.68 },
+        { pos: [0.06, 1.96, -0.02] as [number, number, number], rot: [-0.1, 0, -0.28] as [number, number, number], h: 0.76 },
+        { pos: [0.01, 2.02, 0.05] as [number, number, number], rot: [0.22, 0, 0.04] as [number, number, number], h: 0.82 },
+      ].map((tw, i) => (
+        <mesh key={`ctw-${i}`} position={tw.pos} rotation={tw.rot} castShadow>
+          <cylinderGeometry args={[0.008, 0.014, tw.h, 6]} />
+          <meshStandardMaterial color="#4e3020" roughness={0.82} />
+        </mesh>
+      ))}
+      {[
+        [-0.1, 2.15, 0.04],
+        [-0.02, 2.28, 0.09],
+        [0.14, 2.24, -0.04],
+        [0.08, 2.12, 0.08],
+        [-0.06, 2.34, 0.02],
+        [0.05, 2.4, 0.06],
+      ].map(([x, y, z], i) => (
+        <group key={`cfl-${i}`} position={[x, y, z]} rotation={[0.3, i * 0.8, 0.2]} scale={[0.42, 0.42, 0.42]}>
+          <mesh geometry={blossomGeo}>
+            <meshStandardMaterial
+              color={i % 2 === 0 ? palette.blossomMain : palette.blossomLight}
+              roughness={0.42}
+            />
+          </mesh>
+        </group>
+      ))}
     </group>
   );
 }
@@ -1003,124 +1330,122 @@ function TruongKySettee({
     () => getWoodGrainTexture(palette.woodPrimary, palette.woodDark, palette.woodAccent),
     [palette.woodPrimary, palette.woodDark, palette.woodAccent]
   );
+  // Warm cream linen cushion matching preview-v2 cozy aesthetic
   const cushionTex = useMemo(
-    () => getBrocadeTexture(palette.cushionColor, palette.brass, 'cushion'),
-    [palette.cushionColor, palette.brass]
+    () => getBrocadeTexture(palette.setteeCushion, palette.brass, 'cushion'),
+    [palette.setteeCushion, palette.brass]
   );
   const pillowTex = useMemo(
-    () => getBrocadeTexture('#f4e2bf', palette.brass, 'cushion'),
+    () => getBrocadeTexture('#f4e5c8', palette.brass, 'cushion'),
     [palette.brass]
   );
   const shadowTex = useMemo(() => getContactShadowTexture(), []);
   const seatCushionGeo = useMemo(
-    () => getRoundedSlabGeometry(1.36, 0.088, 0.64, 0.08, 0.022),
+    () => getRoundedSlabGeometry(1.68, 0.11, 0.74, 0.09, 0.026),
     []
   );
   const pillowGeo = useMemo(
-    () => getRoundedSlabGeometry(0.47, 0.1, 0.27, 0.06, 0.028),
+    () => getRoundedSlabGeometry(0.56, 0.115, 0.34, 0.07, 0.03),
     []
   );
 
   return (
     <group position={position} rotation={rotation}>
-      {/* Soft baked floor contact shadow */}
       <mesh position={[0, 0.006, 0.02]} rotation={[-Math.PI / 2, 0, 0]}>
-        <planeGeometry args={[1.85, 1.15]} />
-        <meshBasicMaterial map={shadowTex} transparent depthWrite={false} opacity={0.62} />
+        <planeGeometry args={[2.25, 1.35]} />
+        <meshBasicMaterial map={shadowTex} transparent depthWrite={false} opacity={0.66} />
       </mesh>
 
-      {/* Four carved corner legs with brass foot caps */}
+      {/* Four sturdy carved legs (height 0.42) with brass foot ferrules */}
       {[
-        [-0.68, 0.17, -0.34],
-        [0.68, 0.17, -0.34],
-        [-0.68, 0.17, 0.34],
-        [0.68, 0.17, 0.34],
+        [-0.84, 0.21, -0.39],
+        [0.84, 0.21, -0.39],
+        [-0.84, 0.21, 0.39],
+        [0.84, 0.21, 0.39],
       ].map(([x, y, z], idx) => (
         <group key={idx} position={[x, y, z]}>
           <mesh castShadow receiveShadow>
-            <boxGeometry args={[0.092, 0.34, 0.092]} />
-            <meshStandardMaterial color={palette.woodDark} roughness={0.48} />
+            <boxGeometry args={[0.105, 0.42, 0.105]} />
+            <meshStandardMaterial color={palette.woodDark} roughness={0.46} />
           </mesh>
-          <mesh position={[0, -0.145, 0]}>
-            <boxGeometry args={[0.102, 0.05, 0.102]} />
-            <meshStandardMaterial color={palette.brass} metalness={0.72} roughness={0.26} />
+          <mesh position={[0, -0.18, 0]}>
+            <boxGeometry args={[0.116, 0.055, 0.116]} />
+            <meshStandardMaterial color={palette.brass} metalness={0.74} roughness={0.26} />
           </mesh>
         </group>
       ))}
 
-      {/* Wide wooden seat base frame with side stretchers */}
-      <mesh position={[0, 0.315, 0]} castShadow receiveShadow>
-        <boxGeometry args={[1.48, 0.09, 0.72]} />
+      {/* Wide wooden seat frame (top y = 0.43) */}
+      <mesh position={[0, 0.385, 0]} castShadow receiveShadow>
+        <boxGeometry args={[1.86, 0.1, 0.84]} />
         <meshStandardMaterial map={woodTex} roughness={0.44} />
       </mesh>
-      <mesh position={[0, 0.12, -0.34]}>
-        <boxGeometry args={[1.34, 0.045, 0.05]} />
+      <mesh position={[0, 0.15, -0.39]}>
+        <boxGeometry args={[1.64, 0.052, 0.055]} />
         <meshStandardMaterial color={palette.woodDark} roughness={0.5} />
       </mesh>
 
-      {/* Plush beveled crimson brocade seat cushion (top exact y = 0.42) */}
+      {/* Plush warm cream seat cushion (center y = 0.465, h = 0.11 -> top EXACT y = 0.52) */}
       <mesh
         geometry={seatCushionGeo}
-        position={[0, 0.376, 0.02]}
+        position={[0, 0.465, 0.02]}
         castShadow
         receiveShadow
       >
-        <meshStandardMaterial map={cushionTex} roughness={0.74} />
+        <meshStandardMaterial map={cushionTex} roughness={0.78} />
       </mesh>
-      <mesh position={[0, 0.38, 0.34]}>
-        <boxGeometry args={[1.28, 0.022, 0.018]} />
+      <mesh position={[0, 0.47, 0.395]}>
+        <boxGeometry args={[1.58, 0.024, 0.018]} />
         <meshStandardMaterial color={palette.brass} metalness={0.62} roughness={0.32} />
       </mesh>
 
-      {/* Carved backrest frame with vertical wooden balusters (con tiện) */}
-      <mesh position={[0, 0.875, -0.35]} castShadow>
-        <boxGeometry args={[1.56, 0.088, 0.105]} />
+      {/* Tall carved wooden backrest with vertical balusters */}
+      <mesh position={[0, 1.04, -0.41]} castShadow>
+        <boxGeometry args={[1.94, 0.1, 0.115]} />
         <meshStandardMaterial map={woodTex} roughness={0.42} />
       </mesh>
-      <mesh position={[0, 0.42, -0.35]} castShadow>
-        <boxGeometry args={[1.46, 0.06, 0.075]} />
+      <mesh position={[0, 0.5, -0.41]} castShadow>
+        <boxGeometry args={[1.82, 0.07, 0.082]} />
         <meshStandardMaterial color={palette.woodDark} roughness={0.48} />
       </mesh>
-      {[-0.68, -0.45, -0.22, 0, 0.22, 0.45, 0.68].map((bx, i) => (
-        <mesh key={`bal-${i}`} position={[bx, 0.64, -0.35]} castShadow>
-          <boxGeometry args={[i === 0 || i === 6 ? 0.085 : 0.055, 0.44, 0.055]} />
+      {[-0.84, -0.56, -0.28, 0, 0.28, 0.56, 0.84].map((bx, i) => (
+        <mesh key={`bal-${i}`} position={[bx, 0.77, -0.41]} castShadow>
+          <boxGeometry args={[i === 0 || i === 6 ? 0.095 : 0.06, 0.52, 0.06]} />
           <meshStandardMaterial map={woodTex} roughness={0.46} />
         </mesh>
       ))}
-      {/* Center decorative carved back plaque */}
-      <mesh position={[0, 0.64, -0.35]} castShadow>
-        <boxGeometry args={[0.98, 0.32, 0.036]} />
+      <mesh position={[0, 0.77, -0.41]} castShadow>
+        <boxGeometry args={[1.22, 0.38, 0.04]} />
         <meshStandardMaterial color={palette.woodDark} roughness={0.5} />
       </mesh>
 
-      {/* Two plush rounded cream-gold embroidered lumbar pillows */}
-      {[-0.36, 0.36].map((px, i) => (
-        <group key={i} position={[px, 0.565, -0.255]} rotation={[Math.PI / 2 - 0.12, 0, 0]}>
+      {/* Two plush warm cream embroidered lumbar pillows */}
+      {[-0.45, 0.45].map((px, i) => (
+        <group key={i} position={[px, 0.69, -0.3]} rotation={[Math.PI / 2 - 0.12, 0, 0]}>
           <mesh geometry={pillowGeo} castShadow>
-            <meshStandardMaterial map={pillowTex} roughness={0.76} />
+            <meshStandardMaterial map={pillowTex} roughness={0.78} />
           </mesh>
-          <mesh position={[0, 0.052, 0]}>
-            <sphereGeometry args={[0.022, 10, 8]} />
+          <mesh position={[0, 0.06, 0]}>
+            <sphereGeometry args={[0.024, 10, 8]} />
             <meshStandardMaterial color={palette.brass} metalness={0.58} roughness={0.32} />
           </mesh>
         </group>
       ))}
 
-      {/* Carved armrests with scrolled front caps & side spindles */}
-      {[-0.71, 0.71].map((ax, i) => (
+      {/* Carved armrests with scrolled cylindrical tips & spindles */}
+      {[-0.88, 0.88].map((ax, i) => (
         <group key={`arm-${i}`} position={[ax, 0, 0]}>
-          <mesh position={[0, 0.545, 0.02]} castShadow>
-            <boxGeometry args={[0.088, 0.07, 0.74]} />
+          <mesh position={[0, 0.67, 0.02]} castShadow>
+            <boxGeometry args={[0.098, 0.082, 0.86]} />
             <meshStandardMaterial map={woodTex} roughness={0.44} />
           </mesh>
-          {/* Scrolled cylindrical armrest front cap */}
-          <mesh position={[0, 0.545, 0.38]} rotation={[0, 0, Math.PI / 2]} castShadow>
-            <cylinderGeometry args={[0.044, 0.044, 0.095, 14]} />
+          <mesh position={[0, 0.67, 0.44]} rotation={[0, 0, Math.PI / 2]} castShadow>
+            <cylinderGeometry args={[0.052, 0.052, 0.106, 14]} />
             <meshStandardMaterial color={palette.woodDark} roughness={0.44} />
           </mesh>
-          {[-0.14, 0.1, 0.33].map((sz, sIdx) => (
-            <mesh key={`sp-${sIdx}`} position={[0, 0.43, sz]} castShadow>
-              <cylinderGeometry args={[0.024, 0.028, 0.19, 10]} />
+          {[-0.18, 0.12, 0.38].map((sz, sIdx) => (
+            <mesh key={`sp-${sIdx}`} position={[0, 0.53, sz]} castShadow>
+              <cylinderGeometry args={[0.028, 0.032, 0.23, 10]} />
               <meshStandardMaterial color={palette.woodDark} roughness={0.5} />
             </mesh>
           ))}
@@ -1151,30 +1476,28 @@ function LowRearStool({
 
   return (
     <group position={position} rotation={rotation}>
-      {/* Sculpted curved Vietnamese wooden drum stool (đôn gỗ) */}
       <mesh geometry={stoolGeo} castShadow receiveShadow>
         <meshStandardMaterial map={woodTex} roughness={0.46} />
       </mesh>
-      {/* Plush rounded brocade cushion (top exact y = 0.34) */}
-      <mesh position={[0, 0.3, 0]} castShadow receiveShadow>
-        <cylinderGeometry args={[0.295, 0.308, 0.08, 24]} />
+      {/* Cushion top EXACT y = 0.42 */}
+      <mesh position={[0, 0.375, 0]} castShadow receiveShadow>
+        <cylinderGeometry args={[0.275, 0.29, 0.09, 24]} />
         <meshStandardMaterial map={cushionTex} roughness={0.78} />
       </mesh>
-      <mesh position={[0, 0.28, 0]} rotation={[Math.PI / 2, 0, 0]}>
-        <torusGeometry args={[0.305, 0.014, 8, 26]} />
+      <mesh position={[0, 0.35, 0]} rotation={[Math.PI / 2, 0, 0]}>
+        <torusGeometry args={[0.285, 0.014, 8, 26]} />
         <meshStandardMaterial color={palette.brass} metalness={0.7} roughness={0.28} />
       </mesh>
     </group>
   );
 }
-
 function TeaSteamWisps() {
   const groupRef = useRef<THREE.Group>(null);
   const wispOffsets = useMemo(
     () => [
-      { x: -0.08, z: 0.04, phase: 0.0 },
-      { x: 0.06, z: -0.05, phase: 1.8 },
-      { x: 0.02, z: 0.08, phase: 3.4 },
+      { x: -0.06, z: -0.26, phase: 0.0 },
+      { x: 0.06, z: -0.34, phase: 1.8 },
+      { x: 0.01, z: -0.24, phase: 3.4 },
     ],
     []
   );
@@ -1182,26 +1505,26 @@ function TeaSteamWisps() {
   useFrame(({ clock }) => {
     const group = groupRef.current;
     if (!group) return;
-    const t = clock.getElapsedTime();
+    const t = clock.elapsedTime;
     group.children.forEach((child, idx) => {
       const spec = wispOffsets[idx];
       if (!spec) return;
       const cycle = ((t * 0.48 + spec.phase) % 2.4) / 2.4;
       child.position.set(
-        spec.x + Math.sin(t * 1.4 + spec.phase) * 0.06,
-        0.1 + cycle * 0.95,
+        spec.x + Math.sin(t * 1.4 + spec.phase) * 0.055,
+        0.1 + cycle * 0.9,
         spec.z + Math.cos(t * 1.1 + spec.phase) * 0.04
       );
-      const scale = 0.45 + Math.sin(cycle * Math.PI) * 0.85;
+      const scale = 0.42 + Math.sin(cycle * Math.PI) * 0.8;
       child.scale.setScalar(scale);
     });
   });
 
   return (
-    <group ref={groupRef} position={[TABLE_CENTER[0], 0.74, TABLE_CENTER[1]]}>
+    <group ref={groupRef} position={[TABLE_CENTER[0], 0.82, TABLE_CENTER[1]]}>
       {wispOffsets.map((_, idx) => (
         <mesh key={idx}>
-          <sphereGeometry args={[0.065, 8, 8]} />
+          <sphereGeometry args={[0.058, 8, 8]} />
           <meshStandardMaterial
             color="#fff8ee"
             transparent
@@ -1223,25 +1546,25 @@ function CorniceLanterns({ palette }: { palette: ThemePalette }) {
   );
 
   const positions: [number, number, number][] = [
-    [-3.35, 3.88, -3.72],
-    [-2.35, 3.88, -3.72],
-    [-1.35, 3.88, -3.72],
-    [-0.35, 3.88, -3.72],
+    [-3.38, 4.02, -3.72],
+    [-2.42, 4.02, -3.72],
+    [-1.44, 4.02, -3.72],
+    [-0.48, 4.02, -3.72],
   ];
 
   useFrame(({ clock }) => {
     const g = groupRef.current;
     if (!g) return;
-    const t = clock.getElapsedTime();
+    const t = clock.elapsedTime;
     g.children.forEach((child, i) => {
-      child.rotation.z = Math.sin(t * 1.3 + i * 1.4) * 0.05;
+      child.rotation.z = Math.sin(t * 1.3 + i * 1.4) * 0.045;
     });
   });
 
   return (
     <group ref={groupRef}>
       {positions.map(([x, y, z], idx) => (
-        <group key={idx} position={[x, y, z]}>
+        <group key={idx} position={[x, y, z]} scale={[0.92, 0.92, 0.92]}>
           <mesh position={[0, 0.24, 0]}>
             <cylinderGeometry args={[0.011, 0.011, 0.48, 6]} />
             <meshStandardMaterial color={palette.brass} metalness={0.72} roughness={0.26} />
@@ -1249,8 +1572,8 @@ function CorniceLanterns({ palette }: { palette: ThemePalette }) {
           <mesh geometry={lanternGeo} position={[0, -0.05, 0]} castShadow>
             <meshStandardMaterial
               map={silkTex}
-              emissive="#c21810"
-              emissiveIntensity={0.5}
+              emissive="#c41910"
+              emissiveIntensity={0.52}
               roughness={0.38}
             />
           </mesh>
@@ -1275,6 +1598,7 @@ function CorniceLanterns({ palette }: { palette: ThemePalette }) {
     </group>
   );
 }
+
 interface PetalSeed {
   x: number;
   y: number;
@@ -1291,14 +1615,14 @@ function FallingBlossomPetals({ palette }: { palette: ThemePalette }) {
   const petals = useMemo<PetalSeed[]>(() => {
     const rand = mulberry32(4242);
     const list: PetalSeed[] = [];
-    for (let i = 0; i < 42; i += 1) {
+    for (let i = 0; i < 40; i += 1) {
       list.push({
         x: -3.9 + rand() * 7.8,
-        y: 0.4 + rand() * 4.2,
+        y: 0.4 + rand() * 4.3,
         z: -3.8 + rand() * 7.6,
-        speed: 0.28 + rand() * 0.32,
+        speed: 0.26 + rand() * 0.3,
         driftPhase: rand() * Math.PI * 2,
-        scale: 0.75 + rand() * 0.55,
+        scale: 0.65 + rand() * 0.45,
       });
     }
     return list;
@@ -1307,7 +1631,7 @@ function FallingBlossomPetals({ palette }: { palette: ThemePalette }) {
   useFrame(({ clock }) => {
     const mesh = meshRef.current;
     if (!mesh) return;
-    const t = clock.getElapsedTime();
+    const t = clock.elapsedTime;
 
     for (let i = 0; i < petals.length; i += 1) {
       const p = petals[i];
@@ -1316,7 +1640,7 @@ function FallingBlossomPetals({ palette }: { palette: ThemePalette }) {
       const z = p.z + Math.cos(t * 0.75 + p.driftPhase) * 0.28;
       dummy.position.set(x, y, z);
       dummy.rotation.set(t * 1.1 + p.driftPhase, t * 0.8, p.driftPhase);
-      dummy.scale.set(p.scale, p.scale * 0.32, p.scale * 0.65);
+      dummy.scale.set(p.scale, p.scale * 0.3, p.scale * 0.62);
       dummy.updateMatrix();
       mesh.setMatrixAt(i, dummy.matrix);
     }
@@ -1325,7 +1649,7 @@ function FallingBlossomPetals({ palette }: { palette: ThemePalette }) {
 
   return (
     <instancedMesh ref={meshRef} args={[undefined, undefined, petals.length]}>
-      <sphereGeometry args={[0.065, 6, 5]} />
+      <sphereGeometry args={[0.058, 6, 5]} />
       <meshStandardMaterial
         color={palette.blossomLight}
         emissive={palette.blossomMain}
@@ -1345,9 +1669,9 @@ interface FireworkBurst {
 function WindowFireworks() {
   const bursts = useMemo<FireworkBurst[]>(
     () => [
-      { origin: [-4.42, 2.62, -0.98], color: '#ffcf5c', phase: 0.0 },
-      { origin: [-4.44, 2.84, -0.22], color: '#ff6f7d', phase: 1.35 },
-      { origin: [-4.4, 2.22, -0.42], color: '#ff9f4a', phase: 2.6 },
+      { origin: [-4.42, 2.75, -1.2], color: '#ffcf5c', phase: 0.0 },
+      { origin: [-4.44, 2.95, -0.45], color: '#ff7086', phase: 1.35 },
+      { origin: [-4.4, 2.35, -0.68], color: '#ff9f4a', phase: 2.6 },
     ],
     []
   );
@@ -1359,7 +1683,7 @@ function WindowFireworks() {
       const phi = Math.acos(1 - (2 * (i + 0.5)) / count);
       const theta = Math.PI * (1 + Math.sqrt(5)) * i;
       dirs.push([
-        Math.sin(phi) * Math.cos(theta) * 0.35,
+        Math.sin(phi) * Math.cos(theta) * 0.25,
         Math.cos(phi),
         Math.sin(phi) * Math.sin(theta),
       ]);
@@ -1371,18 +1695,18 @@ function WindowFireworks() {
   const dummy = useMemo(() => new THREE.Object3D(), []);
 
   useFrame(({ clock }) => {
-    const t = clock.getElapsedTime();
+    const t = clock.elapsedTime;
     bursts.forEach((burst, bIdx) => {
       const mesh = meshRefs.current[bIdx];
       if (!mesh) return;
       const cycle = ((t * 0.52 + burst.phase) % 2.1) / 2.1;
       const radius = 0.04 + Math.pow(cycle, 0.58) * 0.44;
-      const fadeScale = Math.max(0.01, (1 - cycle) * 1.15);
+      const fadeScale = Math.max(0.01, (1 - cycle) * 1.12);
 
       directions.forEach((dir, dIdx) => {
         dummy.position.set(
           burst.origin[0] + dir[0] * radius,
-          burst.origin[1] + dir[1] * radius - cycle * cycle * 0.22,
+          burst.origin[1] + dir[1] * radius - cycle * cycle * 0.2,
           burst.origin[2] + dir[2] * radius
         );
         dummy.scale.setScalar(fadeScale);
@@ -1403,7 +1727,7 @@ function WindowFireworks() {
           }}
           args={[undefined, undefined, directions.length]}
         >
-          <sphereGeometry args={[0.055, 6, 6]} />
+          <sphereGeometry args={[0.048, 6, 6]} />
           <meshStandardMaterial
             color={burst.color}
             emissive={burst.color}
@@ -1415,7 +1739,6 @@ function WindowFireworks() {
     </group>
   );
 }
-
 export function RoomStructure({
   theme,
   cozyLevel,
@@ -1464,19 +1787,19 @@ export function RoomStructure({
     []
   );
 
-  const wallHeight = 4.4;
-  const wallThick = 0.34;
+  const wallHeight = 4.55;
+  const wallThick = 0.36;
 
   return (
     <group>
-      {/* Cutaway floor slab underneath y = 0 */}
-      <mesh position={[0, -0.23, 0]} receiveShadow castShadow>
-        <boxGeometry args={[8.56, 0.46, 8.56]} />
-        <meshStandardMaterial map={darkWoodTex} roughness={0.68} />
+      {/* Cutaway architectural diorama floor slab with warm cream/wood layered plinth */}
+      <mesh position={[0, -0.14, 0]} receiveShadow castShadow>
+        <boxGeometry args={[8.58, 0.28, 8.58]} />
+        <meshStandardMaterial color={palette.slabEdge} roughness={0.68} />
       </mesh>
-      <mesh position={[0, -0.46, 0]}>
-        <boxGeometry args={[8.74, 0.1, 8.74]} />
-        <meshStandardMaterial color={palette.woodDark} roughness={0.65} />
+      <mesh position={[0, -0.34, 0]} receiveShadow>
+        <boxGeometry args={[8.76, 0.16, 8.76]} />
+        <meshStandardMaterial map={darkWoodTex} roughness={0.62} />
       </mesh>
 
       {/* Patterned Vietnamese cement tile floor (gạch bông) at exact y = 0 */}
@@ -1485,233 +1808,316 @@ export function RoomStructure({
         <meshStandardMaterial map={tileTexture} roughness={0.58} metalness={0.04} />
       </mesh>
 
-      {/* Cozy Level 1+ (Stage 4): Crimson-and-gold woven Tết carpet */}
+      {/* Cozy Level 1+ (Stage 4): Generous crimson-and-gold woven Tết carpet framing family huddle */}
       {buildStage >= 4 && cozyLevel >= 1 && (
         <mesh
-          position={[TABLE_CENTER[0], 0.007, 1.02]}
+          position={[0.02, 0.007, 0.32]}
           rotation={[-Math.PI / 2, 0, 0]}
           receiveShadow
         >
-          <planeGeometry args={[4.68, 3.48]} />
+          <planeGeometry args={[5.35, 4.18]} />
           <meshStandardMaterial map={carpetTexture} roughness={0.88} />
         </mesh>
       )}
 
-      {/* === RIGHT-BACK WALL (z = -4.1) === */}
+      {/* === RIGHT-BACK WALL (z = -4.1) WITH WARM CREAM ARCHITECTURAL CUTAWAY SHELL === */}
       <mesh position={[0, wallHeight / 2, -4.1 - wallThick / 2]} receiveShadow castShadow>
-        <boxGeometry args={[8.56, wallHeight, wallThick]} />
+        <boxGeometry args={[8.58, wallHeight, wallThick]} />
         <meshStandardMaterial color={palette.wallMain} roughness={0.84} />
       </mesh>
-      <mesh position={[0, 3.98, -4.08]}>
-        <boxGeometry args={[8.2, 0.84, 0.04]} />
-        <meshStandardMaterial color={palette.wallUpper} roughness={0.82} />
+      <mesh position={[0, wallHeight + 0.09, -4.1 - wallThick / 2]}>
+        <boxGeometry args={[8.94, 0.18, wallThick + 0.04]} />
+        <meshStandardMaterial color={palette.shellCream} roughness={0.72} />
       </mesh>
-      <mesh position={[0, 0.54, -4.06]} receiveShadow>
-        <boxGeometry args={[8.2, 1.08, 0.08]} />
-        <meshStandardMaterial map={woodTex} roughness={0.52} />
+      <mesh position={[4.38, wallHeight / 2 + 0.09, -4.1 - wallThick / 2]}>
+        <boxGeometry args={[0.18, wallHeight + 0.18, wallThick + 0.04]} />
+        <meshStandardMaterial color={palette.shellCream} roughness={0.72} />
       </mesh>
-      <mesh position={[0, 1.1, -4.04]}>
+      <mesh position={[0, wallHeight - 0.12, -4.02]} castShadow>
+        <boxGeometry args={[8.28, 0.24, 0.2]} />
+        <meshStandardMaterial map={woodTex} roughness={0.44} />
+      </mesh>
+      <mesh position={[0, wallHeight - 0.28, -4.05]}>
+        <boxGeometry args={[8.22, 0.08, 0.12]} />
+        <meshStandardMaterial map={darkWoodTex} roughness={0.46} />
+      </mesh>
+
+      <mesh position={[0, 0.56, -4.06]} receiveShadow>
+        <boxGeometry args={[8.2, 1.12, 0.08]} />
+        <meshStandardMaterial map={woodTex} roughness={0.5} />
+      </mesh>
+      <mesh position={[0, 1.14, -4.04]}>
         <boxGeometry args={[8.24, 0.09, 0.12]} />
         <meshStandardMaterial map={darkWoodTex} roughness={0.44} />
       </mesh>
 
-      {/* Rich carved wood paneling backdrop on right half behind tủ chè */}
-      <mesh position={[2.0, 2.55, -4.04]} receiveShadow>
-        <boxGeometry args={[4.05, 2.7, 0.06]} />
-        <meshStandardMaterial map={darkWoodTex} roughness={0.52} />
+      {/* Multi-tiered carved rosewood wall paneling behind tủ chè (exact preview-v2!) */}
+      <mesh position={[2.02, 2.75, -4.04]} receiveShadow>
+        <boxGeometry args={[4.12, 3.22, 0.06]} />
+        <meshStandardMaterial map={darkWoodTex} roughness={0.5} />
       </mesh>
-      {[-1.25, 0, 1.25].map((dx, i) => (
-        <group key={`panel-frame-${i}`} position={[2.0 + dx, 2.55, -4.0]}>
+      {[-1.32, 0, 1.32].map((dx, i) => (
+        <group key={`panel-frame-${i}`} position={[2.02 + dx, 2.38, -4.0]}>
           <mesh>
-            <boxGeometry args={[1.08, 2.14, 0.036]} />
-            <meshStandardMaterial map={woodTex} roughness={0.48} />
+            <boxGeometry args={[1.14, 2.15, 0.036]} />
+            <meshStandardMaterial map={woodTex} roughness={0.46} />
           </mesh>
           <mesh position={[0, 0, 0.02]}>
-            <boxGeometry args={[0.88, 1.9, 0.02]} />
-            <meshStandardMaterial map={darkWoodTex} roughness={0.52} />
+            <boxGeometry args={[0.94, 1.9, 0.02]} />
+            <meshStandardMaterial map={darkWoodTex} roughness={0.5} />
           </mesh>
         </group>
       ))}
-      <mesh position={[2.0, 1.26, -3.99]}>
-        <boxGeometry args={[3.95, 0.055, 0.04]} />
+      {[-1.32, 0, 1.32].map((dx, i) => (
+        <group key={`transom-${i}`} position={[2.02 + dx, 3.82, -4.0]}>
+          <mesh>
+            <boxGeometry args={[1.14, 0.52, 0.036]} />
+            <meshStandardMaterial map={woodTex} roughness={0.46} />
+          </mesh>
+          <mesh position={[0, 0, 0.02]}>
+            <boxGeometry args={[0.94, 0.36, 0.02]} />
+            <meshStandardMaterial map={darkWoodTex} roughness={0.5} />
+          </mesh>
+        </group>
+      ))}
+      <mesh position={[2.02, 1.24, -3.99]}>
+        <boxGeometry args={[4.02, 0.055, 0.04]} />
         <meshStandardMaterial color={palette.brass} roughness={0.28} metalness={0.68} />
       </mesh>
-      <mesh position={[2.0, 3.84, -3.99]}>
-        <boxGeometry args={[3.95, 0.055, 0.04]} />
-        <meshStandardMaterial color={palette.brass} roughness={0.28} metalness={0.68} />
+      <mesh position={[2.02, 3.52, -3.99]}>
+        <boxGeometry args={[4.02, 0.05, 0.045]} />
+        <meshStandardMaterial map={woodTex} roughness={0.44} />
       </mesh>
 
-      {/* === LEFT-BACK WALL (x = -4.1) WITH RECESSED LATTICED WINDOW === */}
-      <mesh position={[-4.1 - wallThick / 2, wallHeight / 2, -2.97]} receiveShadow castShadow>
-        <boxGeometry args={[wallThick, wallHeight, 2.94]} />
+      {/* === LEFT-BACK WALL (x = -4.1) WITH TALL LATTICED WINDOW === */}
+      <mesh position={[-4.1 - wallThick / 2, wallHeight / 2, -3.14]} receiveShadow castShadow>
+        <boxGeometry args={[wallThick, wallHeight, 2.64]} />
         <meshStandardMaterial color={palette.wallMain} roughness={0.84} />
       </mesh>
-      <mesh position={[-4.1 - wallThick / 2, wallHeight / 2, 2.34]} receiveShadow castShadow>
-        <boxGeometry args={[wallThick, wallHeight, 3.88]} />
+      <mesh position={[-4.1 - wallThick / 2, wallHeight / 2, 2.28]} receiveShadow castShadow>
+        <boxGeometry args={[wallThick, wallHeight, 4.04]} />
         <meshStandardMaterial color={palette.wallMain} roughness={0.84} />
       </mesh>
-      <mesh position={[-4.1 - wallThick / 2, 0.76, -0.55]} receiveShadow castShadow>
-        <boxGeometry args={[wallThick, 1.52, 1.9]} />
+      <mesh position={[-4.1 - wallThick / 2, 0.72, -0.78]} receiveShadow castShadow>
+        <boxGeometry args={[wallThick, 1.44, 2.08]} />
         <meshStandardMaterial color={palette.wallMain} roughness={0.84} />
       </mesh>
-      <mesh position={[-4.1 - wallThick / 2, 3.92, -0.55]} receiveShadow castShadow>
-        <boxGeometry args={[wallThick, 0.96, 1.9]} />
+      <mesh position={[-4.1 - wallThick / 2, 4.095, -0.78]} receiveShadow castShadow>
+        <boxGeometry args={[wallThick, 0.91, 2.08]} />
         <meshStandardMaterial color={palette.wallMain} roughness={0.84} />
       </mesh>
-      <mesh position={[-4.06, 0.54, 0]} receiveShadow>
-        <boxGeometry args={[0.08, 1.08, 8.2]} />
-        <meshStandardMaterial map={woodTex} roughness={0.52} />
+      <mesh position={[-4.1 - wallThick / 2, wallHeight + 0.09, 0]}>
+        <boxGeometry args={[wallThick + 0.04, 0.18, 8.94]} />
+        <meshStandardMaterial color={palette.shellCream} roughness={0.72} />
       </mesh>
-      <mesh position={[-4.04, 1.1, 0]}>
+      <mesh position={[-4.1 - wallThick / 2, wallHeight / 2 + 0.09, 4.38]}>
+        <boxGeometry args={[wallThick + 0.04, wallHeight + 0.18, 0.18]} />
+        <meshStandardMaterial color={palette.shellCream} roughness={0.72} />
+      </mesh>
+      <mesh position={[-4.02, wallHeight - 0.12, 0]} castShadow>
+        <boxGeometry args={[0.2, 0.24, 8.28]} />
+        <meshStandardMaterial map={woodTex} roughness={0.44} />
+      </mesh>
+      <mesh position={[-4.05, wallHeight - 0.28, 0]}>
+        <boxGeometry args={[0.12, 0.08, 8.22]} />
+        <meshStandardMaterial map={darkWoodTex} roughness={0.46} />
+      </mesh>
+      <mesh position={[-4.06, 0.56, 0]} receiveShadow>
+        <boxGeometry args={[0.08, 1.12, 8.2]} />
+        <meshStandardMaterial map={woodTex} roughness={0.5} />
+      </mesh>
+      <mesh position={[-4.04, 1.14, 0]}>
         <boxGeometry args={[0.12, 0.09, 8.24]} />
         <meshStandardMaterial map={darkWoodTex} roughness={0.44} />
       </mesh>
 
-      {/* === STAGE 2: TRADITIONAL VIETNAMESE LATTICED WOODEN WINDOW === */}
+      {/* === STAGE 2: TALL TRADITIONAL LATTICED WINDOW WITH SILL DECOR === */}
       {buildStage >= 2 && (
-        <group position={[-4.12, 2.48, -0.55]}>
-          <mesh position={[0, 0.98, 0]} castShadow>
-            <boxGeometry args={[0.42, 0.12, 2.02]} />
+        <group position={[-4.12, 2.54, -0.78]}>
+          <mesh position={[0, 1.11, 0]} castShadow>
+            <boxGeometry args={[0.44, 0.12, 2.18]} />
             <meshStandardMaterial map={darkWoodTex} roughness={0.46} />
           </mesh>
-          <mesh position={[0, -0.98, 0]} castShadow>
-            <boxGeometry args={[0.48, 0.14, 2.1]} />
+          <mesh position={[0.04, -1.11, 0]} castShadow receiveShadow>
+            <boxGeometry args={[0.56, 0.13, 2.26]} />
+            <meshStandardMaterial map={darkWoodTex} roughness={0.44} />
+          </mesh>
+          <mesh position={[0, 0, -1.06]} castShadow>
+            <boxGeometry args={[0.44, 2.18, 0.12]} />
             <meshStandardMaterial map={darkWoodTex} roughness={0.46} />
           </mesh>
-          <mesh position={[0, 0, -0.98]} castShadow>
-            <boxGeometry args={[0.42, 1.94, 0.12]} />
-            <meshStandardMaterial map={darkWoodTex} roughness={0.46} />
-          </mesh>
-          <mesh position={[0, 0, 0.98]} castShadow>
-            <boxGeometry args={[0.42, 1.94, 0.12]} />
+          <mesh position={[0, 0, 1.06]} castShadow>
+            <boxGeometry args={[0.44, 2.18, 0.12]} />
             <meshStandardMaterial map={darkWoodTex} roughness={0.46} />
           </mesh>
 
-          {/* Center mullion + traditional ornate square-diamond fretwork */}
           <mesh position={[-0.08, 0, 0]}>
-            <boxGeometry args={[0.075, 1.84, 0.075]} />
+            <boxGeometry args={[0.075, 2.1, 0.075]} />
             <meshStandardMaterial map={woodTex} roughness={0.48} />
           </mesh>
-          {[-0.46, 0.46].map((zOff, i) => (
+          {[-0.5, 0.5].map((zOff, i) => (
             <group key={`pane-${i}`} position={[-0.08, 0, zOff]}>
               <mesh>
-                <boxGeometry args={[0.045, 1.82, 0.045]} />
+                <boxGeometry args={[0.045, 2.08, 0.045]} />
                 <meshStandardMaterial map={woodTex} roughness={0.5} />
               </mesh>
-              {[-0.42, 0, 0.42].map((yOff, j) => (
+              {[-0.52, 0, 0.52].map((yOff, j) => (
                 <mesh key={`h-${j}`} position={[0, yOff, 0]}>
-                  <boxGeometry args={[0.045, 0.045, 0.88]} />
+                  <boxGeometry args={[0.045, 0.045, 0.96]} />
                   <meshStandardMaterial map={woodTex} roughness={0.5} />
                 </mesh>
               ))}
-              {/* Subtle geometric inner diamond frame */}
               <mesh rotation={[Math.PI / 4, 0, 0]}>
-                <boxGeometry args={[0.04, 0.34, 0.34]} />
+                <boxGeometry args={[0.04, 0.36, 0.36]} />
                 <meshStandardMaterial map={woodTex} roughness={0.5} wireframe />
               </mesh>
             </group>
           ))}
 
-          {/* Tight shadow-box starry twilight sky recessed neatly behind window (zero top poke-out) */}
+          {/* EXTRA DECOR: Mini glowing amber candle lantern & porcelain bud vase on deep window sill */}
+          <group position={[0.17, -1.03, 0.58]}>
+            <mesh position={[0, 0.075, 0]} castShadow>
+              <cylinderGeometry args={[0.055, 0.06, 0.14, 12]} />
+              <meshStandardMaterial
+                color="#fff1c4"
+                emissive="#ffb84d"
+                emissiveIntensity={1.15}
+                roughness={0.5}
+              />
+            </mesh>
+            <mesh position={[0, 0.15, 0]}>
+              <cylinderGeometry args={[0.062, 0.062, 0.018, 12]} />
+              <meshStandardMaterial color={palette.woodDark} roughness={0.45} />
+            </mesh>
+          </group>
+          <group position={[0.17, -1.03, -0.58]}>
+            <mesh position={[0, 0.08, 0]} castShadow>
+              <sphereGeometry args={[0.062, 12, 10]} />
+              <meshStandardMaterial color="#f6f2e8" roughness={0.2} />
+            </mesh>
+            <mesh position={[0, 0.16, 0]}>
+              <cylinderGeometry args={[0.025, 0.032, 0.09, 10]} />
+              <meshStandardMaterial color="#1f4c8f" roughness={0.22} />
+            </mesh>
+          </group>
+
+          {/* Tight shadow-box starry twilight sky with fireworks recessed cleanly behind window */}
           <mesh position={[-0.36, 0, 0]} rotation={[0, Math.PI / 2, 0]}>
-            <planeGeometry args={[1.92, 1.92]} />
+            <planeGeometry args={[2.08, 2.18]} />
             <meshBasicMaterial map={skyTexture} />
           </mesh>
-          <mesh position={[-0.2, 0.96, 0]} rotation={[Math.PI / 2, 0, 0]}>
-            <planeGeometry args={[0.38, 1.96]} />
+          <mesh position={[-0.2, 1.09, 0]} rotation={[Math.PI / 2, 0, 0]}>
+            <planeGeometry args={[0.38, 2.12]} />
             <meshBasicMaterial color={palette.skyTop} />
           </mesh>
-          <mesh position={[-0.2, -0.96, 0]} rotation={[-Math.PI / 2, 0, 0]}>
-            <planeGeometry args={[0.38, 1.96]} />
+          <mesh position={[-0.2, -1.09, 0]} rotation={[-Math.PI / 2, 0, 0]}>
+            <planeGeometry args={[0.38, 2.12]} />
             <meshBasicMaterial color={palette.skyBottom} />
           </mesh>
-          <mesh position={[-0.2, 0, -0.96]} rotation={[0, 0, 0]}>
-            <planeGeometry args={[0.38, 1.96]} />
+          <mesh position={[-0.2, 0, -1.04]} rotation={[0, 0, 0]}>
+            <planeGeometry args={[0.38, 2.18]} />
             <meshBasicMaterial color={palette.skyTop} />
           </mesh>
-          <mesh position={[-0.2, 0, 0.96]} rotation={[0, Math.PI, 0]}>
-            <planeGeometry args={[0.38, 1.96]} />
+          <mesh position={[-0.2, 0, 1.04]} rotation={[0, Math.PI, 0]}>
+            <planeGeometry args={[0.38, 2.18]} />
             <meshBasicMaterial color={palette.skyTop} />
           </mesh>
         </group>
       )}
-
       {buildStage >= 4 && cozyLevel === 3 && <WindowFireworks />}
 
-      {/* Structural dark rosewood pillars & upper cornice beams */}
-      <mesh position={[-4.06, wallHeight / 2, -4.06]} castShadow receiveShadow>
-        <boxGeometry args={[0.38, wallHeight, 0.38]} />
-        <meshStandardMaterial map={darkWoodTex} roughness={0.46} />
+      {/* Structural dark rosewood interior pillars + carved corner cap brackets */}
+      <mesh position={[-4.0, wallHeight / 2, -4.0]} castShadow receiveShadow>
+        <boxGeometry args={[0.34, wallHeight, 0.34]} />
+        <meshStandardMaterial map={darkWoodTex} roughness={0.44} />
       </mesh>
-      <mesh position={[4.12, wallHeight / 2, -4.06]} castShadow receiveShadow>
-        <boxGeometry args={[0.28, wallHeight, 0.38]} />
-        <meshStandardMaterial map={darkWoodTex} roughness={0.46} />
+      <mesh position={[4.08, wallHeight / 2, -4.0]} castShadow receiveShadow>
+        <boxGeometry args={[0.3, wallHeight, 0.34]} />
+        <meshStandardMaterial map={darkWoodTex} roughness={0.44} />
       </mesh>
-      <mesh position={[-4.06, wallHeight / 2, 4.12]} castShadow receiveShadow>
-        <boxGeometry args={[0.38, wallHeight, 0.28]} />
-        <meshStandardMaterial map={darkWoodTex} roughness={0.46} />
+      <mesh position={[-4.0, wallHeight / 2, 4.08]} castShadow receiveShadow>
+        <boxGeometry args={[0.34, wallHeight, 0.3]} />
+        <meshStandardMaterial map={darkWoodTex} roughness={0.44} />
       </mesh>
-      <mesh position={[0, wallHeight + 0.1, -4.1 - wallThick / 2 + 0.04]} castShadow>
-        <boxGeometry args={[8.74, 0.22, wallThick + 0.16]} />
-        <meshStandardMaterial map={darkWoodTex} roughness={0.46} />
-      </mesh>
-      <mesh position={[-4.1 - wallThick / 2 + 0.04, wallHeight + 0.1, 0]} castShadow>
-        <boxGeometry args={[wallThick + 0.16, 0.22, 8.74]} />
-        <meshStandardMaterial map={darkWoodTex} roughness={0.46} />
-      </mesh>
+      {[
+        [-3.98, wallHeight - 0.16, -3.98],
+        [4.06, wallHeight - 0.16, -3.98],
+        [-3.98, wallHeight - 0.16, 4.06],
+      ].map(([cx, cy, cz], i) => (
+        <mesh key={`cap-${i}`} position={[cx, cy, cz]}>
+          <boxGeometry args={[0.42, 0.28, 0.42]} />
+          <meshStandardMaterial map={woodTex} roughness={0.42} />
+        </mesh>
+      ))}
 
-      {/* === STAGE 2: CARVED VIETNAMESE ROSEWOOD TEA TABLE (top surface exact y = 0.64) === */}
+      {/* === STAGE 2: CARVED VIETNAMESE ROSEWOOD TEA TABLE (top exact y = 0.72) === */}
       {buildStage >= 2 && (
         <>
           <group position={[TABLE_CENTER[0], 0, TABLE_CENTER[1]]}>
-            {/* Soft contact shadow grounding tea table onto woven carpet */}
             <mesh position={[0, 0.011, 0]} rotation={[-Math.PI / 2, 0, 0]}>
-              <planeGeometry args={[2.75, 1.85]} />
+              <planeGeometry args={[3.0, 1.98]} />
               <meshBasicMaterial map={shadowTex} transparent depthWrite={false} opacity={0.72} />
             </mesh>
 
-            {/* Polished beveled tabletop slab (center y = 0.60, h = 0.08 -> top exact y = 0.64) */}
-            <mesh position={[0, 0.6, 0]} castShadow receiveShadow>
-              <boxGeometry args={[2.28, 0.08, 1.4]} />
+            {/* Polished beveled tabletop slab (center y = 0.675, h = 0.09 -> top EXACT y = 0.72) */}
+            <mesh position={[0, 0.675, 0]} castShadow receiveShadow>
+              <boxGeometry args={[2.46, 0.09, 1.42]} />
               <meshStandardMaterial map={woodTex} roughness={0.32} metalness={0.05} />
             </mesh>
-            {/* Subtle recessed inlay border on tabletop */}
-            <mesh position={[0, 0.641, 0]} rotation={[-Math.PI / 2, 0, 0]} receiveShadow>
-              <planeGeometry args={[2.02, 1.16]} />
+            <mesh position={[0, 0.721, 0]} rotation={[-Math.PI / 2, 0, 0]} receiveShadow>
+              <planeGeometry args={[2.18, 1.18]} />
               <meshStandardMaterial map={woodTex} color="#e5c7a8" roughness={0.36} />
             </mesh>
-            {/* Carved apron frame with brass inlay accent strips */}
-            <mesh position={[0, 0.5, 0]} castShadow>
-              <boxGeometry args={[2.06, 0.125, 1.2]} />
+            <mesh position={[0, 0.56, 0]} castShadow>
+              <boxGeometry args={[2.22, 0.14, 1.22]} />
               <meshStandardMaterial map={darkWoodTex} roughness={0.46} />
             </mesh>
-            <mesh position={[0, 0.455, 0.605]}>
-              <boxGeometry args={[1.72, 0.022, 0.016]} />
+            <mesh position={[0, 0.51, 0.615]}>
+              <boxGeometry args={[1.88, 0.024, 0.016]} />
               <meshStandardMaterial color={palette.brass} metalness={0.72} roughness={0.26} />
             </mesh>
-            <mesh position={[0, 0.455, -0.605]}>
-              <boxGeometry args={[1.72, 0.022, 0.016]} />
+            <mesh position={[0, 0.51, -0.615]}>
+              <boxGeometry args={[1.88, 0.024, 0.016]} />
               <meshStandardMaterial color={palette.brass} metalness={0.72} roughness={0.26} />
             </mesh>
-            {/* Lower stretcher shelf */}
-            <mesh position={[0, 0.16, 0]} castShadow receiveShadow>
-              <boxGeometry args={[1.82, 0.045, 0.96]} />
+            <mesh position={[0, 0.185, 0]} castShadow receiveShadow>
+              <boxGeometry args={[1.98, 0.05, 0.98]} />
               <meshStandardMaterial map={darkWoodTex} roughness={0.54} />
             </mesh>
-            {/* Four sculpted tapered legs with brass ferrules */}
+
+            {/* EXTRA DECOR ON LOWER TEA TABLE SHELF: Lacquer tea caddy + folded red brocade cloth */}
+            <group position={[-0.45, 0.21, 0.05]}>
+              <mesh position={[0, 0.075, 0]} castShadow>
+                <cylinderGeometry args={[0.09, 0.095, 0.15, 14]} />
+                <meshStandardMaterial color="#a61920" roughness={0.28} metalness={0.08} />
+              </mesh>
+              <mesh position={[0, 0.155, 0]}>
+                <cylinderGeometry args={[0.095, 0.095, 0.024, 14]} />
+                <meshStandardMaterial color={palette.brass} metalness={0.75} roughness={0.24} />
+              </mesh>
+            </group>
+            <mesh position={[0.38, 0.228, -0.02]} rotation={[0, 0.15, 0]} castShadow>
+              <boxGeometry args={[0.42, 0.036, 0.28]} />
+              <meshStandardMaterial color="#9e1c22" roughness={0.78} />
+            </mesh>
+            <mesh position={[0.38, 0.248, -0.02]} rotation={[0, 0.15, 0]}>
+              <boxGeometry args={[0.36, 0.008, 0.06]} />
+              <meshStandardMaterial color={palette.brass} metalness={0.62} roughness={0.3} />
+            </mesh>
+
             {[
-              [-0.96, 0.28, -0.52],
-              [0.96, 0.28, -0.52],
-              [-0.96, 0.28, 0.52],
-              [0.96, 0.28, 0.52],
+              [-1.06, 0.315, -0.54],
+              [1.06, 0.315, -0.54],
+              [-1.06, 0.315, 0.54],
+              [1.06, 0.315, 0.54],
             ].map(([x, y, z], idx) => (
               <group key={idx} position={[x, y, z]}>
                 <mesh castShadow receiveShadow>
-                  <cylinderGeometry args={[0.072, 0.056, 0.56, 12]} />
+                  <cylinderGeometry args={[0.082, 0.062, 0.63, 12]} />
                   <meshStandardMaterial map={darkWoodTex} roughness={0.44} />
                 </mesh>
-                <mesh position={[0, -0.24, 0]}>
-                  <cylinderGeometry args={[0.06, 0.066, 0.08, 12]} />
+                <mesh position={[0, -0.275, 0]}>
+                  <cylinderGeometry args={[0.066, 0.074, 0.08, 12]} />
                   <meshStandardMaterial color={palette.brass} metalness={0.78} roughness={0.24} />
                 </mesh>
               </group>
@@ -1738,70 +2144,67 @@ export function RoomStructure({
             )
           )}
 
-          {/* === WIDE CARVED TỦ CHÈ SIDEBOARD (top surface exact y = 1.08) === */}
-          <group position={[2.0, 0, -3.44]}>
+          {/* === TALLER WIDE CARVED TỦ CHÈ SIDEBOARD (top exact y = 1.20) === */}
+          <group position={[2.02, 0, -3.42]}>
             <mesh position={[0, 0.005, 0.05]} rotation={[-Math.PI / 2, 0, 0]}>
-              <planeGeometry args={[4.3, 1.55]} />
-              <meshBasicMaterial map={shadowTex} transparent depthWrite={false} opacity={0.68} />
+              <planeGeometry args={[4.45, 1.65]} />
+              <meshBasicMaterial map={shadowTex} transparent depthWrite={false} opacity={0.7} />
             </mesh>
-            <mesh position={[0, 0.56, 0]} castShadow receiveShadow>
-              <boxGeometry args={[3.72, 0.88, 1.1]} />
-              <meshStandardMaterial map={woodTex} roughness={0.46} />
+            <mesh position={[0, 0.62, 0]} castShadow receiveShadow>
+              <boxGeometry args={[3.82, 0.98, 1.14]} />
+              <meshStandardMaterial map={woodTex} roughness={0.44} />
             </mesh>
-            <mesh position={[0, 1.04, 0]} castShadow receiveShadow>
-              <boxGeometry args={[3.88, 0.08, 1.2]} />
-              <meshStandardMaterial map={darkWoodTex} roughness={0.32} metalness={0.06} />
+            <mesh position={[0, 1.155, 0]} castShadow receiveShadow>
+              <boxGeometry args={[3.98, 0.09, 1.24]} />
+              <meshStandardMaterial map={darkWoodTex} roughness={0.3} metalness={0.06} />
             </mesh>
-            {/* Four carved beveled panel doors with gleaming brass butterfly lock plates */}
-            {[-1.34, -0.45, 0.45, 1.34].map((dx, idx) => (
-              <group key={idx} position={[dx, 0.56, 0.56]}>
+            {[-1.38, -0.46, 0.46, 1.38].map((dx, idx) => (
+              <group key={idx} position={[dx, 0.62, 0.58]}>
                 <mesh receiveShadow>
-                  <boxGeometry args={[0.8, 0.7, 0.042]} />
+                  <boxGeometry args={[0.82, 0.78, 0.044]} />
                   <meshStandardMaterial map={woodTex} roughness={0.46} />
                 </mesh>
-                <mesh position={[0, 0, 0.024]}>
-                  <boxGeometry args={[0.62, 0.52, 0.018]} />
+                <mesh position={[0, 0, 0.025]}>
+                  <boxGeometry args={[0.64, 0.6, 0.02]} />
                   <meshStandardMaterial map={darkWoodTex} roughness={0.48} />
                 </mesh>
                 <mesh
-                  position={[idx % 2 === 0 ? 0.25 : -0.25, 0, 0.04]}
+                  position={[idx % 2 === 0 ? 0.25 : -0.25, 0, 0.042]}
                   rotation={[Math.PI / 2, 0, 0]}
                 >
-                  <cylinderGeometry args={[0.048, 0.048, 0.022, 18]} />
+                  <cylinderGeometry args={[0.05, 0.05, 0.022, 18]} />
                   <meshStandardMaterial color={palette.brass} metalness={0.82} roughness={0.22} />
                 </mesh>
-                <mesh position={[idx % 2 === 0 ? 0.25 : -0.25, -0.024, 0.052]}>
-                  <torusGeometry args={[0.026, 0.006, 8, 14]} />
+                <mesh position={[idx % 2 === 0 ? 0.25 : -0.25, -0.026, 0.054]}>
+                  <torusGeometry args={[0.028, 0.006, 8, 14]} />
                   <meshStandardMaterial color={palette.brass} metalness={0.85} roughness={0.2} />
                 </mesh>
               </group>
             ))}
 
-            {/* Charming hanging crimson lucky tag on right cabinet handle */}
-            <group position={[1.09, 0.42, 0.62]} rotation={[0, 0, 0.04]}>
-              <mesh position={[0, 0.07, 0]}>
-                <cylinderGeometry args={[0.004, 0.004, 0.08, 6]} />
+            <group position={[1.12, 0.46, 0.64]} rotation={[0, 0, 0.04]}>
+              <mesh position={[0, 0.075, 0]}>
+                <cylinderGeometry args={[0.004, 0.004, 0.09, 6]} />
                 <meshStandardMaterial color="#f0c04a" metalness={0.7} />
               </mesh>
               <mesh position={[0, -0.02, 0]} castShadow>
-                <boxGeometry args={[0.09, 0.145, 0.014]} />
+                <boxGeometry args={[0.095, 0.155, 0.014]} />
                 <meshStandardMaterial map={cabinetTagTex} roughness={0.4} />
               </mesh>
-              <mesh position={[0, -0.125, 0]}>
-                <cylinderGeometry args={[0.008, 0.018, 0.06, 8]} />
+              <mesh position={[0, -0.13, 0]}>
+                <cylinderGeometry args={[0.008, 0.018, 0.065, 8]} />
                 <meshStandardMaterial color="#e6a628" roughness={0.5} />
               </mesh>
             </group>
 
-            {/* Turned carved corner feet */}
             {[
-              [-1.72, 0.06, -0.42],
-              [1.72, 0.06, -0.42],
-              [-1.72, 0.06, 0.42],
-              [1.72, 0.06, 0.42],
+              [-1.76, 0.065, -0.44],
+              [1.76, 0.065, -0.44],
+              [-1.76, 0.065, 0.44],
+              [1.76, 0.065, 0.44],
             ].map(([x, y, z], idx) => (
               <mesh key={idx} position={[x, y, z]} castShadow>
-                <cylinderGeometry args={[0.11, 0.09, 0.12, 14]} />
+                <cylinderGeometry args={[0.115, 0.095, 0.13, 14]} />
                 <meshStandardMaterial map={darkWoodTex} roughness={0.48} />
               </mesh>
             ))}
@@ -1809,46 +2212,120 @@ export function RoomStructure({
         </>
       )}
 
-      {/* Cozy Level 1+ (Stage 4): Sculpted ceramic tabletop lamp with glowing linen shade */}
+      {/* Cozy Level 1+ (Stage 4): Stately glowing ceramic tabletop lamp */}
       {buildStage >= 4 && cozyLevel >= 1 && (
-        <group position={[3.72, 1.08, -3.38]}>
-          <mesh position={[0, 0.022, 0]} castShadow>
-            <cylinderGeometry args={[0.135, 0.16, 0.044, 20]} />
+        <group position={[3.7, 1.2, -3.38]}>
+          <mesh position={[0, 0.024, 0]} castShadow>
+            <cylinderGeometry args={[0.145, 0.17, 0.048, 20]} />
             <meshStandardMaterial color={palette.woodDark} roughness={0.44} />
           </mesh>
-          <mesh geometry={lampGeos.base} position={[0, 0.04, 0]} castShadow>
+          <mesh geometry={lampGeos.base} position={[0, 0.045, 0]} castShadow>
             <meshStandardMaterial color="#f8f0dc" roughness={0.2} metalness={0.05} />
           </mesh>
-          <mesh position={[0, 0.39, 0]}>
+          <mesh position={[0, 0.43, 0]}>
             <cylinderGeometry args={[0.022, 0.026, 0.12, 12]} />
             <meshStandardMaterial color={palette.brass} metalness={0.82} roughness={0.22} />
           </mesh>
-          <mesh geometry={lampGeos.shade} position={[0, 0.41, 0]} castShadow>
+          <mesh geometry={lampGeos.shade} position={[0, 0.46, 0]} castShadow>
             <meshStandardMaterial
-              color="#fff5da"
+              color="#fff6dd"
               emissive="#ffca6b"
-              emissiveIntensity={1.4}
+              emissiveIntensity={1.45}
               roughness={0.72}
               side={THREE.DoubleSide}
             />
           </mesh>
-          <mesh position={[0, 0.76, 0]}>
-            <sphereGeometry args={[0.028, 12, 10]} />
+          <mesh position={[0, 0.86, 0]}>
+            <sphereGeometry args={[0.03, 12, 10]} />
             <meshStandardMaterial color={palette.brass} metalness={0.84} roughness={0.2} />
           </mesh>
           <pointLight
-            position={[0, 0.52, 0.24]}
-            intensity={cozyLevel >= 3 ? 2.8 : 1.95}
-            distance={7.2}
+            position={[0, 0.6, 0.26]}
+            intensity={cozyLevel >= 3 ? 3.0 : 2.1}
+            distance={7.5}
             decay={2}
             color="#ffd380"
           />
         </group>
       )}
 
-      {buildStage >= 3 && <FestiveTree palette={palette} cozyLevel={cozyLevel} />}
+      {/* === STAGE 3: LACY ĐÀO / MAI TREE + EXTRA CORNER TẾT DECORATIONS === */}
+      {buildStage >= 3 && (
+        <>
+          <FestiveTree palette={palette} cozyLevel={cozyLevel} />
+          <GoldenKumquatTree position={[3.35, 0, -0.88]} palette={palette} />
+          <CornerPorcelainFloorVase position={[-3.32, 0, -3.32]} palette={palette} />
+        </>
+      )}
+
       {buildStage >= 4 && cozyLevel >= 2 && <CorniceLanterns palette={palette} />}
       {buildStage >= 4 && cozyLevel === 3 && <FallingBlossomPetals palette={palette} />}
     </group>
   );
+}
+
+const warmedThemes = new Set<HouseTheme>();
+
+export function isRoomThemeWarmed(theme: HouseTheme): boolean {
+  return warmedThemes.has(theme);
+}
+
+/**
+ * Returns small (<4ms each) idempotent micro-tasks that pre-build and cache
+ * procedural 2D Canvas textures and sculpted Lathe/Extrude geometries for a room theme.
+ * Execute across idle slices so mobile main-thread INP stays < 16ms.
+ */
+export function getRoomThemeWarmupTasks(theme: HouseTheme): Array<() => void> {
+  if (typeof document === 'undefined' || warmedThemes.has(theme)) {
+    return [];
+  }
+  const palette = THEME_PALETTES[theme];
+  return [
+    () => {
+      getContactShadowTexture();
+    },
+    () => {
+      getCachedTileTexture(theme, palette);
+    },
+    () => {
+      getCachedCarpetTexture(theme, palette);
+    },
+    () => {
+      getCachedSkyTexture(theme, palette);
+    },
+    () => {
+      getWoodGrainTexture(palette.woodPrimary, palette.woodDark, palette.woodAccent);
+      getWoodGrainTexture(palette.woodDark, '#24120a', palette.woodPrimary);
+    },
+    () => {
+      getBrocadeTexture(palette.cushionColor, palette.brass, 'cushion');
+      getLanternSilkTexture(palette.lanternColor, '#f7ca59');
+      getPorcelainBlueWhiteTexture('vase');
+    },
+    () => {
+      getCalligraphyTexture({
+        bgColor: '#c41820',
+        textColor: '#ffe484',
+        text: 'Xuân',
+        borderColor: '#ebb947',
+        width: 96,
+        height: 160,
+        fontSize: 34,
+      });
+      getCuppedBlossomGeometry();
+      getLeafGeometry();
+    },
+    () => {
+      getCachedPlanterPotGeo();
+      getCachedFloorVaseGeo();
+      getCachedKumquatPotGeo();
+      getCachedStoolBodyGeo();
+      getCachedLampGeos();
+      getCachedCorniceLanternGeo();
+    },
+    () => {
+      getCachedTreeBranches();
+      warmedThemes.add(theme);
+    },
+  ];
 }

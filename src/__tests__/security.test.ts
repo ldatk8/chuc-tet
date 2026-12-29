@@ -1,13 +1,27 @@
-import { describe, expect, it } from 'vitest';
+import crypto from 'node:crypto';
+import { describe, expect, it, vi } from 'vitest';
 import mongoose from 'mongoose';
+import {
+  deriveRecoveryPublicKey,
+  exportRecoveryPublicKey,
+  formatOwnerCode,
+  generateRecoveryKeyPair,
+  getRecoveryPublicKeyFingerprint,
+  isEncryptedPrivateKeyPem,
+  openOwnerCodeRecovery,
+  parseRecoveryPublicKey,
+  sealOwnerCodeForRecovery,
+} from '@/lib/owner-recovery-crypto.mjs';
 import {
   computeOwnerCodeLookup,
   containsBlockedUrl,
   generateOwnerCode,
   hashOwnerCode,
   sanitizePlainText,
+  sealOwnerCodeIfConfigured,
   signOwnerSlugsToken,
   verifyOwnerCode,
+  verifyOwnerSessionToken,
   verifyOwnerSlugsToken,
 } from '@/lib/security';
 import {
@@ -276,5 +290,159 @@ describe('house Giao thừa lock enforcement', () => {
       lockUntilGiaoThua: false,
     });
     expect(patchDisable.success).toBe(false);
+  });
+});
+
+describe('asymmetric owner code recovery escrow', () => {
+  it('seals with public key and opens with matching private key (plain & passphrase PEM)', () => {
+    const plainPair = generateRecoveryKeyPair();
+    expect(isEncryptedPrivateKeyPem(plainPair.privateKeyPem)).toBe(false);
+    expect(deriveRecoveryPublicKey(plainPair.privateKeyPem)).toBe(
+      plainPair.publicKey
+    );
+    expect(getRecoveryPublicKeyFingerprint(plainPair.publicKey)).toBe(
+      plainPair.fingerprint
+    );
+
+    const code = generateOwnerCode();
+    const slug = 'nhaTest001';
+    const sealedA = sealOwnerCodeForRecovery(
+      code.toLowerCase().replace(/-/g, ' '),
+      slug,
+      plainPair.publicKey
+    );
+    const sealedB = sealOwnerCodeForRecovery(code, slug, plainPair.publicKey);
+
+    expect(sealedA.startsWith('v1.')).toBe(true);
+    expect(sealedA).not.toBe(sealedB);
+    expect(openOwnerCodeRecovery(sealedA, slug, plainPair.privateKeyPem)).toBe(
+      formatOwnerCode(code)
+    );
+    expect(openOwnerCodeRecovery(sealedB, slug, plainPair.privateKeyPem)).toBe(
+      code
+    );
+
+    const passphrase = 'tet-admin-secret-passphrase';
+    const encPair = generateRecoveryKeyPair({ passphrase });
+    expect(encPair.encrypted).toBe(true);
+    expect(isEncryptedPrivateKeyPem(encPair.privateKeyPem)).toBe(true);
+    expect(deriveRecoveryPublicKey(encPair.privateKeyPem, passphrase)).toBe(
+      encPair.publicKey
+    );
+
+    const sealedEnc = sealOwnerCodeForRecovery(code, slug, encPair.publicKey);
+    expect(
+      openOwnerCodeRecovery(sealedEnc, slug, encPair.privateKeyPem, passphrase)
+    ).toBe(code);
+    expect(() =>
+      openOwnerCodeRecovery(sealedEnc, slug, encPair.privateKeyPem, 'wrong-pass')
+    ).toThrow();
+  });
+
+  it('accepts PEM, escaped-newline PEM, standard base64, and raw 32-byte public keys while rejecting private keys', () => {
+    const pair = generateRecoveryKeyPair();
+    const pubKeyObj = parseRecoveryPublicKey(pair.publicKey);
+    const pem = pubKeyObj.export({ type: 'spki', format: 'pem' }).toString();
+    const escapedPem = pem.replace(/\n/g, '\\n');
+    const spkiDer = pubKeyObj.export({ type: 'spki', format: 'der' });
+    const stdB64 = Buffer.from(spkiDer).toString('base64');
+    const raw32B64Url = Buffer.from(spkiDer).subarray(12).toString('base64url');
+
+    for (const candidate of [pair.publicKey, pem, escapedPem, stdB64, raw32B64Url]) {
+      expect(exportRecoveryPublicKey(candidate)).toBe(pair.publicKey);
+    }
+
+    expect(() => parseRecoveryPublicKey(pair.privateKeyPem)).toThrow();
+    expect(() => parseRecoveryPublicKey('not-a-valid-key')).toThrow();
+    const rsaPair = crypto.generateKeyPairSync('rsa', { modulusLength: 2048 });
+    expect(() => parseRecoveryPublicKey(rsaPair.publicKey)).toThrow();
+  });
+
+  it('rejects wrong slug AAD, wrong private key, and tampered ciphertext segments', () => {
+    const pairA = generateRecoveryKeyPair();
+    const pairB = generateRecoveryKeyPair();
+    const code = generateOwnerCode();
+    const sealed = sealOwnerCodeForRecovery(code, 'houseAlpha1', pairA.publicKey);
+
+    // Cross-house swap attack (wrong slug AAD) must fail
+    expect(() =>
+      openOwnerCodeRecovery(sealed, 'houseBeta02', pairA.privateKeyPem)
+    ).toThrow();
+
+    // Wrong private key must fail
+    expect(() =>
+      openOwnerCodeRecovery(sealed, 'houseAlpha1', pairB.privateKeyPem)
+    ).toThrow();
+
+    // Flipping a byte in each cryptographic segment (ephemPub, iv, authTag, ciphertext) must fail
+    const parts = sealed.split('.');
+    for (let idx = 1; idx < parts.length; idx += 1) {
+      const tamperedParts = [...parts];
+      const buf = Buffer.from(tamperedParts[idx], 'base64url');
+      buf[0] ^= 0xff;
+      tamperedParts[idx] = buf.toString('base64url');
+      expect(() =>
+        openOwnerCodeRecovery(
+          tamperedParts.join('.'),
+          'houseAlpha1',
+          pairA.privateKeyPem
+        )
+      ).toThrow();
+    }
+  });
+
+  it('sealOwnerCodeIfConfigured returns null when unset or invalid and seals when valid', () => {
+    const prev = process.env.OWNER_RECOVERY_PUBLIC_KEY;
+    const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
+
+    try {
+      delete process.env.OWNER_RECOVERY_PUBLIC_KEY;
+      expect(sealOwnerCodeIfConfigured('TET-ABCD-EFGH-2345', 'slug0001')).toBeNull();
+
+      process.env.OWNER_RECOVERY_PUBLIC_KEY = 'malformed-key';
+      expect(sealOwnerCodeIfConfigured('TET-ABCD-EFGH-2345', 'slug0001')).toBeNull();
+      expect(errorSpy).toHaveBeenCalledTimes(1);
+
+      const pair = generateRecoveryKeyPair();
+      process.env.OWNER_RECOVERY_PUBLIC_KEY = pair.publicKey;
+      const sealed = sealOwnerCodeIfConfigured('TET-ABCD-EFGH-2345', 'slug0001');
+      expect(sealed).not.toBeNull();
+      expect(
+        openOwnerCodeRecovery(sealed!, 'slug0001', pair.privateKeyPem)
+      ).toBe('TET-ABCD-EFGH-2345');
+    } finally {
+      errorSpy.mockRestore();
+      if (prev === undefined) {
+        delete process.env.OWNER_RECOVERY_PUBLIC_KEY;
+      } else {
+        process.env.OWNER_RECOVERY_PUBLIC_KEY = prev;
+      }
+    }
+  });
+
+  it('supports per-slug ownerCodeVersion in owner session cookies with legacy backwards compatibility', async () => {
+    const legacyToken = await signOwnerSlugsToken(['nha-cu', 'nha-moi']);
+    const legacySession = await verifyOwnerSessionToken(legacyToken);
+    expect(legacySession).toEqual({
+      slugs: ['nha-cu', 'nha-moi'],
+      versions: {},
+    });
+
+    const versionedToken = await signOwnerSlugsToken(['nha-cu', 'nha-moi'], {
+      'nha-cu': 1,
+      'nha-moi': 3,
+      'nha-khac': 5,
+    });
+    const versionedSession = await verifyOwnerSessionToken(versionedToken);
+    expect(versionedSession).toEqual({
+      slugs: ['nha-cu', 'nha-moi'],
+      versions: { 'nha-moi': 3 },
+    });
+
+    const tampered = `${versionedToken.slice(0, -1)}${versionedToken.endsWith('a') ? 'b' : 'a'}`;
+    expect(await verifyOwnerSessionToken(tampered)).toEqual({
+      slugs: [],
+      versions: {},
+    });
   });
 });

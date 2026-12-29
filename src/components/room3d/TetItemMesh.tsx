@@ -50,6 +50,7 @@ export interface TetItemMeshProps {
   peekBadge?: boolean;
   previewMode?: boolean;
   onSelectWish?: (wish: PublicWishDTO) => void;
+  onIntentWish?: (wish: PublicWishDTO) => void;
 }
 
 interface ErrorBoundaryProps {
@@ -1296,7 +1297,7 @@ function MeoThanTaiModel() {
 
   useFrame(({ clock }) => {
     if (pawRef.current) {
-      pawRef.current.rotation.x = -0.35 + Math.sin(clock.getElapsedTime() * 3.2) * 0.38;
+      pawRef.current.rotation.x = -0.35 + Math.sin(clock.elapsedTime * 3.2) * 0.38;
     }
   });
 
@@ -1517,7 +1518,7 @@ function LongDenTronModel() {
 
   useFrame(({ clock }) => {
     if (swayRef.current) {
-      swayRef.current.rotation.z = Math.sin(clock.getElapsedTime() * 1.45) * 0.045;
+      swayRef.current.rotation.z = Math.sin(clock.elapsedTime * 1.45) * 0.045;
     }
   });
 
@@ -1588,7 +1589,7 @@ function DayPhaoTetModel() {
 
   useFrame(({ clock }) => {
     if (sparkGroupRef.current) {
-      const t = clock.getElapsedTime();
+      const t = clock.elapsedTime;
       const s = 0.86 + Math.sin(t * 15) * 0.28;
       sparkGroupRef.current.scale.setScalar(s);
       sparkGroupRef.current.rotation.z = t * 2.2;
@@ -1903,11 +1904,23 @@ export function TetItemMesh({
   peekBadge = false,
   previewMode = false,
   onSelectWish,
+  onIntentWish,
 }: TetItemMeshProps) {
   const outerGroupRef = useRef<THREE.Group>(null);
   const swayGroupRef = useRef<THREE.Group>(null);
   const popProgressRef = useRef(0);
   const [hovered, setHovered] = useState(false);
+  const touchBadgeTimerRef = useRef<number | null>(null);
+  const lastPointerTypeRef = useRef<string>('mouse');
+
+  useEffect(() => {
+    return () => {
+      if (touchBadgeTimerRef.current !== null) {
+        window.clearTimeout(touchBadgeTimerRef.current);
+        touchBadgeTimerRef.current = null;
+      }
+    };
+  }, []);
   const shouldShowBadge =
     !previewMode && (hovered || isSelected || alwaysShowBadge || peekBadge);
   const [badgeEntered, setBadgeEntered] = useState(false);
@@ -1951,7 +1964,7 @@ export function TetItemMesh({
 
     const sway = swayGroupRef.current;
     if (sway && isTreeOrnament) {
-      const t = clock.getElapsedTime();
+      const t = clock.elapsedTime;
       sway.rotation.z = Math.sin(t * 1.45 + swayPhase) * 0.085;
       sway.rotation.x = Math.cos(t * 1.12 + swayPhase) * 0.04;
     }
@@ -1965,18 +1978,60 @@ export function TetItemMesh({
     };
   }, [hovered]);
 
+  const isTouchInteraction = () => {
+    if (lastPointerTypeRef.current === 'touch') {
+      return true;
+    }
+    if (typeof window !== 'undefined' && typeof window.matchMedia === 'function') {
+      return window.matchMedia('(hover: none), (pointer: coarse)').matches;
+    }
+    return false;
+  };
+
+  const showTouchBadge = () => {
+    if (touchBadgeTimerRef.current !== null) {
+      window.clearTimeout(touchBadgeTimerRef.current);
+    }
+    setHovered(true);
+    touchBadgeTimerRef.current = window.setTimeout(() => {
+      setHovered(false);
+      touchBadgeTimerRef.current = null;
+    }, 3200);
+  };
+
   const handleClick = (event: ThreeEvent<MouseEvent>) => {
     event.stopPropagation();
+    // On mobile/touch, only reveal the sender name badge like desktop hover (do not open the wish modal)
+    if (isTouchInteraction()) {
+      showTouchBadge();
+      return;
+    }
     onSelectWish?.(wish);
   };
 
   const handlePointerOver = (event: ThreeEvent<PointerEvent>) => {
     event.stopPropagation();
+    lastPointerTypeRef.current = event.nativeEvent.pointerType;
+    if (event.nativeEvent.pointerType === 'touch') {
+      return;
+    }
     setHovered(true);
+    onIntentWish?.(wish);
+  };
+
+  const handlePointerDown = (event: ThreeEvent<PointerEvent>) => {
+    event.stopPropagation();
+    lastPointerTypeRef.current = event.nativeEvent.pointerType;
+    if (event.nativeEvent.pointerType !== 'touch') {
+      onIntentWish?.(wish);
+    }
   };
 
   const handlePointerOut = (event: ThreeEvent<PointerEvent>) => {
     event.stopPropagation();
+    if (event.nativeEvent.pointerType === 'touch') {
+      return;
+    }
     setHovered(false);
   };
 
@@ -1994,7 +2049,7 @@ export function TetItemMesh({
 
   const badgeY =
     slot.group === 'family'
-      ? 1.88
+      ? 2.28
       : slot.group === 'shelf'
         ? 0.85
         : slot.group === 'wall'
@@ -2013,6 +2068,7 @@ export function TetItemMesh({
       position={slot.position}
       rotation={slot.rotation}
       onClick={handleClick}
+      onPointerDown={handlePointerDown}
       onPointerOver={handlePointerOver}
       onPointerOut={handlePointerOut}
     >
@@ -2027,7 +2083,7 @@ export function TetItemMesh({
 
           {modelContent}
 
-          <mesh visible={false} position={[0, slot.group === 'family' ? 0.65 : 0.14, 0]}>
+          <mesh visible={false} position={[0, slot.group === 'family' ? 0.92 : 0.14, 0]}>
             <sphereGeometry args={[isTreeOrnament ? 0.34 : 0.44, 8, 8]} />
             <meshBasicMaterial />
           </mesh>

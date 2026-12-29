@@ -1,11 +1,11 @@
-import { NextResponse } from 'next/server';
+import { after, NextResponse } from 'next/server';
 import mongoose, { Types } from 'mongoose';
-import { checkIsHouseOwner } from '@/lib/auth';
+import { checkIsHouseOwnerWithCookie } from '@/lib/auth';
 import { computeCozyLevel } from '@/lib/dal';
 import { connectDB } from '@/lib/db';
-import { invalidateHouseCache } from '@/lib/house-cache';
+import { getCachedHouseSnapshot, invalidateHouseCache } from '@/lib/house-cache';
 import { enforceRateLimit } from '@/lib/rate-limit';
-import { verifyCsrfOrigin } from '@/lib/security';
+import { getOwnerSessionFromCookie, verifyCsrfOrigin } from '@/lib/security';
 import { House } from '@/models/House';
 import { Wish } from '@/models/Wish';
 
@@ -39,13 +39,17 @@ export async function DELETE(
   }
 
   try {
-    const rate = await enforceRateLimit({
-      req,
-      action: 'delete-wish',
-      scope: slug,
-      limit: 30,
-      windowMs: DELETE_WINDOW_MS,
-    });
+    const [rate, house, ownerCookie] = await Promise.all([
+      enforceRateLimit({
+        req,
+        action: 'delete-wish',
+        scope: slug,
+        limit: 30,
+        windowMs: DELETE_WINDOW_MS,
+      }),
+      connectDB().then(() => House.findOne({ slug }).lean()),
+      getOwnerSessionFromCookie(),
+    ]);
     if (!rate.allowed) {
       return NextResponse.json(
         { error: 'Bạn thao tác quá nhanh, vui lòng thử lại sau ít phút.' },
@@ -56,9 +60,6 @@ export async function DELETE(
       );
     }
 
-    await connectDB();
-
-    const house = await House.findOne({ slug }).lean();
     if (!house) {
       return NextResponse.json(
         { error: 'Không tìm thấy Nhà Tết này.' },
@@ -66,7 +67,7 @@ export async function DELETE(
       );
     }
 
-    const isOwner = await checkIsHouseOwner(house);
+    const isOwner = await checkIsHouseOwnerWithCookie(house, ownerCookie);
     if (!isOwner) {
       return NextResponse.json(
         { error: 'Bạn không có quyền xóa lời chúc trong nhà này.' },
@@ -96,6 +97,13 @@ export async function DELETE(
     const cozyLevel = computeCozyLevel(wishCount);
 
     invalidateHouseCache(slug);
+    after(async () => {
+      try {
+        await getCachedHouseSnapshot(slug);
+      } catch {
+        // Best-effort background cache refresh after wish deletion.
+      }
+    });
 
     return NextResponse.json({
       ok: true,

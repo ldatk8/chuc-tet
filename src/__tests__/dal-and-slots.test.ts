@@ -179,6 +179,8 @@ describe('serializeHouseForViewer', () => {
       createdAt: new Date('2027-01-15T00:00:00Z'),
       ownerCodeHash: 'secret-hash',
       ownerCodeLookup: 'secret-lookup',
+      ownerCodeRecovery: 'v1.sealed.iv.tag.ciphertext',
+      ownerCodeVersion: 2,
       ownerGoogleSub: 'google-sub-123',
       ownerEmail: 'lan@example.com',
     };
@@ -193,6 +195,8 @@ describe('serializeHouseForViewer', () => {
     expect(dto.totalPages).toBe(2);
     expect('ownerCodeHash' in dto).toBe(false);
     expect('ownerCodeLookup' in dto).toBe(false);
+    expect('ownerCodeRecovery' in dto).toBe(false);
+    expect('ownerCodeVersion' in dto).toBe(false);
     expect('ownerGoogleSub' in dto).toBe(false);
     expect('ownerEmail' in dto).toBe(false);
   });

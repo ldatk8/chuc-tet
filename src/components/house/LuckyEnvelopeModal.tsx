@@ -333,3 +333,5 @@ function LuckyEnvelopeModalBody({
     </div>
   );
 }
+
+export default LuckyEnvelopeModal;

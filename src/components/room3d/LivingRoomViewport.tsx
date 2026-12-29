@@ -4,6 +4,10 @@ import { useEffect, useState } from 'react';
 import dynamic from 'next/dynamic';
 import Image from 'next/image';
 import { CuteTetLoader } from '@/components/ui/CuteTetLoader';
+import {
+  isLivingRoomCanvasReady,
+  preloadLivingRoomCanvas,
+} from '@/lib/predictive-preload';
 import type { Room3DProps } from './types';
 
 const LOADING_STAGES = [
@@ -32,9 +36,10 @@ function RoomLoadingSkeleton({ posterSrc }: { posterSrc?: string }) {
           src={posterSrc}
           alt=""
           fill
-          priority
+          preload
+          fetchPriority="high"
           sizes="100vw"
-          className="pointer-events-none scale-105 object-cover opacity-55 blur-[2px]"
+          className="pointer-events-none object-contain opacity-65 blur-[1px]"
           aria-hidden="true"
         />
       ) : (
@@ -60,20 +65,27 @@ function RoomLoadingSkeleton({ posterSrc }: { posterSrc?: string }) {
 
 const LivingRoomCanvasDynamic = dynamic(() => import('./LivingRoomCanvas'), {
   ssr: false,
-  loading: () => <RoomLoadingSkeleton posterSrc="/preview-room-v2.jpg" />,
+  loading: () => <RoomLoadingSkeleton posterSrc="/preview-room-bac.jpg" />,
 });
 
 export function LivingRoomViewport(props: Room3DProps) {
   const { deferMountMs = 0, paused = false, posterSrc } = props;
-  const [shouldMount, setShouldMount] = useState(deferMountMs <= 0);
+  const [shouldMount, setShouldMount] = useState(
+    () => deferMountMs <= 0 || isLivingRoomCanvasReady()
+  );
 
   useEffect(() => {
+    // Start downloading the 3D bundle immediately over the network at t=0ms
+    // even while WebGL Canvas creation yields briefly for first UI paint.
+    void preloadLivingRoomCanvas('imminent');
+
     if (shouldMount || paused) {
       return;
     }
 
     let cancelled = false;
     let idleId: number | undefined;
+    let rafId: number | undefined;
 
     const mount = () => {
       if (!cancelled) {
@@ -81,18 +93,32 @@ export function LivingRoomViewport(props: Room3DProps) {
       }
     };
 
+    if (isLivingRoomCanvasReady()) {
+      rafId = window.requestAnimationFrame(mount);
+      return () => {
+        cancelled = true;
+        if (rafId !== undefined) {
+          window.cancelAnimationFrame(rafId);
+        }
+      };
+    }
+
+    const effectiveDefer = Math.min(deferMountMs, 48);
     const timeoutId = window.setTimeout(() => {
       if (cancelled) return;
       if (typeof window.requestIdleCallback === 'function') {
-        idleId = window.requestIdleCallback(mount, { timeout: 900 });
+        idleId = window.requestIdleCallback(mount, { timeout: 320 });
       } else {
         mount();
       }
-    }, deferMountMs);
+    }, effectiveDefer);
 
     return () => {
       cancelled = true;
       window.clearTimeout(timeoutId);
+      if (rafId !== undefined) {
+        window.cancelAnimationFrame(rafId);
+      }
       if (idleId !== undefined && typeof window.cancelIdleCallback === 'function') {
         window.cancelIdleCallback(idleId);
       }

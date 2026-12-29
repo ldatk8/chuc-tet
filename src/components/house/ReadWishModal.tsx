@@ -1,14 +1,22 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
+import dynamic from 'next/dynamic';
 import {
   Clock,
   Globe,
+  ImageDown,
   KeyRound,
   Lock,
   Trash2,
   X,
 } from 'lucide-react';
+import { loadCachedImage } from '@/lib/giao-thua';
+import { READ_CARD_SIZES, shouldAllowPreload } from '@/lib/predictive-preload';
+import {
+  renderGreetingCardPng,
+  type ExportedImageResult,
+} from '@/lib/tet-image-export';
 import { TET_ITEM_MAP } from '@/lib/tet-items';
 import type { PublicHouseDTO, PublicWishDTO } from '@/types/house';
 import { TetGreetingCard } from './TetGreetingCard';
@@ -17,6 +25,19 @@ import {
   formatVietnameseDate,
   getCountdownParts,
 } from './ui-meta';
+
+const ImageExportDialog = dynamic(() => import('./ImageExportDialog'), {
+  ssr: false,
+});
+
+let exportDialogPreloaded = false;
+function preloadExportDialogChunk(): void {
+  if (exportDialogPreloaded || typeof window === 'undefined') return;
+  exportDialogPreloaded = true;
+  void import('./ImageExportDialog').catch(() => {
+    exportDialogPreloaded = false;
+  });
+}
 
 interface ReadWishModalProps {
   wish: PublicWishDTO | null;
@@ -64,6 +85,12 @@ function ReadWishModalBody({
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [deleteError, setDeleteError] = useState<string | null>(null);
+  const [exportOpen, setExportOpen] = useState(false);
+  const [exportImage, setExportImage] = useState<ExportedImageResult | null>(
+    null
+  );
+  const [exportLoading, setExportLoading] = useState(false);
+  const [exportError, setExportError] = useState<string | null>(null);
 
   useEffect(() => {
     if (!wish.isTimeLocked) {
@@ -77,19 +104,53 @@ function ReadWishModalBody({
 
   useEffect(() => {
     function onKeyDown(event: KeyboardEvent) {
-      if (event.key === 'Escape') {
+      if (event.key === 'Escape' && !exportOpen) {
         onClose();
       }
     }
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [onClose]);
+  }, [onClose, exportOpen]);
 
   const templateMeta =
     CARD_TEMPLATE_MAP[wish.cardTemplate] ?? CARD_TEMPLATE_MAP['thiep-01'];
   const countdown = getCountdownParts(house.unlockAt, nowMs);
   const formattedDate = formatVietnameseDate(wish.createdAt);
   const activeWish = wish;
+
+  const canExportCard = activeWish.canRead && activeWish.message !== null;
+
+  const anticipateExportCard = useCallback(() => {
+    if (!canExportCard || !shouldAllowPreload('imminent')) {
+      return;
+    }
+    preloadExportDialogChunk();
+    void loadCachedImage(templateMeta.imageSrc).catch(() => {});
+  }, [canExportCard, templateMeta.imageSrc]);
+
+  async function handleExportCard() {
+    if (!canExportCard || activeWish.message === null) {
+      return;
+    }
+    preloadExportDialogChunk();
+    setExportOpen(true);
+    setExportLoading(true);
+    setExportError(null);
+    setExportImage(null);
+    try {
+      const rendered = await renderGreetingCardPng({
+        templateId: activeWish.cardTemplate,
+        recipient: house.ownerName,
+        message: activeWish.message,
+        senderName: activeWish.senderName,
+      });
+      setExportImage(rendered);
+    } catch {
+      setExportError('Không thể tạo ảnh thiệp lúc này. Vui lòng thử lại.');
+    } finally {
+      setExportLoading(false);
+    }
+  }
 
   async function handleDelete() {
     setDeleting(true);
@@ -295,35 +356,56 @@ function ReadWishModalBody({
               senderName={wish.senderName}
               overlay={lockedOverlay}
               priority
-              sizes="(max-width: 640px) 86vw, 360px"
+              sizes={READ_CARD_SIZES}
             />
           </div>
         </div>
 
-        {/* Owner delete action */}
-        {house.isOwner && (
-          <div className="border-t border-[#f5c16c]/18 bg-[#1c0c13]/92 px-4 py-3 sm:px-5">
+        {/* Card Export (Owner + Guest for public unlocked cards) & Owner Delete */}
+        {(canExportCard || house.isOwner) && (
+          <div className="space-y-2 border-t border-[#f5c16c]/18 bg-[#1c0c13]/92 px-4 py-3 sm:px-5">
             {deleteError && (
-              <p className="mb-2 rounded-xl bg-rose-950/70 px-3 py-2 text-xs text-rose-200">
+              <p className="rounded-xl bg-rose-950/70 px-3 py-2 text-xs text-rose-200">
                 {deleteError}
               </p>
             )}
+
             {!confirmDelete ? (
-              <button
-                type="button"
-                onClick={() => setConfirmDelete(true)}
-                className="flex w-full cursor-pointer items-center justify-center gap-2 rounded-xl border border-rose-400/30 bg-rose-950/40 px-4 py-2.5 text-xs font-semibold text-rose-100 transition hover:bg-rose-900/55"
-              >
-                <Trash2 className="h-3.5 w-3.5" />
-                <span>Xóa lời chúc</span>
-              </button>
+              <div className="flex items-center gap-2">
+                {canExportCard && (
+                  <button
+                    type="button"
+                    onPointerEnter={anticipateExportCard}
+                    onTouchStart={anticipateExportCard}
+                    onFocus={anticipateExportCard}
+                    onClick={handleExportCard}
+                    className="tet-btn-gold flex min-h-11 flex-1 cursor-pointer items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-xs font-bold sm:text-sm"
+                  >
+                    <ImageDown className="h-4 w-4" />
+                    <span>Lưu ảnh thiệp</span>
+                  </button>
+                )}
+
+                {house.isOwner && (
+                  <button
+                    type="button"
+                    onClick={() => setConfirmDelete(true)}
+                    className={`flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-xl border border-rose-400/30 bg-rose-950/40 px-4 py-2.5 text-xs font-semibold text-rose-100 transition hover:bg-rose-900/55 ${
+                      canExportCard ? '' : 'w-full'
+                    }`}
+                  >
+                    <Trash2 className="h-3.5 w-3.5" />
+                    <span>{canExportCard ? 'Xóa' : 'Xóa lời chúc'}</span>
+                  </button>
+                )}
+              </div>
             ) : (
               <div className="flex items-center gap-2">
                 <button
                   type="button"
                   onClick={() => setConfirmDelete(false)}
                   disabled={deleting}
-                  className="flex-1 cursor-pointer rounded-xl border border-[#f5c16c]/25 px-3 py-2.5 text-xs font-semibold text-[#f5dec9] hover:border-[#f5c16c]/55"
+                  className="min-h-11 flex-1 cursor-pointer rounded-xl border border-[#f5c16c]/25 px-3 py-2.5 text-xs font-semibold text-[#f5dec9] hover:border-[#f5c16c]/55"
                 >
                   Hủy
                 </button>
@@ -331,7 +413,7 @@ function ReadWishModalBody({
                   type="button"
                   onClick={handleDelete}
                   disabled={deleting}
-                  className="flex-[1.4] cursor-pointer rounded-xl bg-[#d62828] px-3 py-2.5 text-xs font-bold text-white shadow hover:brightness-110 disabled:opacity-60"
+                  className="min-h-11 flex-[1.4] cursor-pointer rounded-xl bg-[#d62828] px-3 py-2.5 text-xs font-bold text-white shadow hover:brightness-110 disabled:opacity-60"
                 >
                   {deleting ? 'Đang xóa...' : 'Xác nhận xóa vĩnh viễn'}
                 </button>
@@ -340,6 +422,20 @@ function ReadWishModalBody({
           </div>
         )}
       </div>
+
+      {exportOpen && (
+        <ImageExportDialog
+          open={exportOpen}
+          title={`Thiệp của ${wish.senderName}`}
+          subtitle="Ảnh thiệp 9:16 sắc nét (1080×1920)"
+          image={exportImage}
+          loading={exportLoading}
+          error={exportError}
+          onClose={() => setExportOpen(false)}
+        />
+      )}
     </div>
   );
 }
+
+export default ReadWishModal;

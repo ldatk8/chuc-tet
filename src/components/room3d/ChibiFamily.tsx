@@ -592,7 +592,7 @@ function SeatedChibiFigure({
 
   // Gentle organic breathing, warm nodding & Em Bé joyful arm wave
   useFrame(({ clock }) => {
-    const t = clock.getElapsedTime() + phaseOffset;
+    const t = clock.elapsedTime + phaseOffset;
     if (upperBodyRef.current) {
       upperBodyRef.current.position.y =
         seatY + Math.sin(t * 1.65) * (role === 'child' ? 0.014 : 0.006);
@@ -612,7 +612,7 @@ function SeatedChibiFigure({
   const torsoHeight = build === 'child' ? 0.44 : build === 'female' ? 0.49 : 0.51;
   const shoulderX = build === 'male' ? 0.2 : build === 'female' ? 0.175 : 0.178;
   const shoulderY = torsoHeight - 0.1;
-  const headScale = build === 'child' ? 1.07 : 1.0;
+  const headScale = build === 'child' ? 1.13 : 1.06;
 
   // Seated leg geometry anchored cleanly to seatY and floor y = 0
   const kneeY = seatY + 0.04;
@@ -1006,7 +1006,7 @@ export function OngBaQuayQuanModel() {
     <group>
       {/* Ông (Grandpa) in traditional navy brocade Áo Dài & Khăn Đóng */}
       <SeatedChibiFigure
-        xOffset={-0.34}
+        xOffset={-0.44}
         role="grandpa"
         build="male"
         robeColor="#1d3559"
@@ -1014,28 +1014,28 @@ export function OngBaQuayQuanModel() {
         pantsColor="#f3ede2"
         shoeColor="#38231a"
         hairColor="#ece9e4"
-        skinColor="#f4cca9"
+        skinColor="#f6d2b2"
         brocadeVariant="cloud"
         armPose="grandpa-tea"
         seatY={0.42}
-        scale={0.97}
+        scale={1.24}
         phaseOffset={0.2}
       />
       {/* Bà (Grandma) in royal plum floral Áo Dài & silver bun with jade hairpin */}
       <SeatedChibiFigure
-        xOffset={0.34}
+        xOffset={0.44}
         role="grandma"
         build="female"
         robeColor="#732c4c"
         trimColor="#f0c85c"
         pantsColor="#f6efe3"
         shoeColor="#4e222e"
-        hairColor="#e2ded8"
-        skinColor="#f7d3b6"
+        hairColor="#e4e0da"
+        skinColor="#f8d8bc"
         brocadeVariant="blossom"
         armPose="grandma-lixi"
         seatY={0.42}
-        scale={0.94}
+        scale={1.2}
         phaseOffset={1.7}
       />
     </group>
@@ -1047,7 +1047,7 @@ export function BoMeDonXuanModel() {
     <group>
       {/* Bố (Dad) in festive crimson medallion brocade Áo Dài */}
       <SeatedChibiFigure
-        xOffset={-0.34}
+        xOffset={-0.44}
         role="dad"
         build="male"
         robeColor="#ba1f24"
@@ -1055,16 +1055,16 @@ export function BoMeDonXuanModel() {
         pantsColor="#2c2529"
         shoeColor="#2f1c16"
         hairColor="#2d1e18"
-        skinColor="#f5cca8"
+        skinColor="#f6d1b0"
         brocadeVariant="medallion"
         armPose="dad-welcome"
         seatY={0.42}
-        scale={0.98}
+        scale={1.26}
         phaseOffset={0.9}
       />
       {/* Mẹ (Mom) in scarlet silk blossom Áo Dài & elegant dark wavy bob */}
       <SeatedChibiFigure
-        xOffset={0.34}
+        xOffset={0.44}
         role="mom"
         build="female"
         robeColor="#d92b30"
@@ -1072,11 +1072,11 @@ export function BoMeDonXuanModel() {
         pantsColor="#faf5eb"
         shoeColor="#961c24"
         hairColor="#2f1f19"
-        skinColor="#fae0c8"
+        skinColor="#fae2cc"
         brocadeVariant="blossom"
         armPose="mom-graceful"
         seatY={0.42}
-        scale={0.94}
+        scale={1.2}
         phaseOffset={2.4}
       />
     </group>
@@ -1094,11 +1094,11 @@ export function EmBeAoDaiModel() {
       pantsColor="#faf4e8"
       shoeColor="#b81d24"
       hairColor="#2e1e17"
-      skinColor="#fae0c6"
+      skinColor="#fae2ca"
       brocadeVariant="cloud"
       armPose="child-joy"
-      seatY={0.35}
-      scale={0.91}
+      seatY={0.36}
+      scale={1.15}
       phaseOffset={3.1}
     />
   );

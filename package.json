@@ -7,7 +7,8 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
-    "test": "vitest run"
+    "test": "vitest run",
+    "admin:key": "node scripts/admin-recover-key.mjs"
   },
   "dependencies": {
     "@react-three/drei": "^10.7.9",

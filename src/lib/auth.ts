@@ -1,6 +1,6 @@
 import NextAuth, { type NextAuthConfig } from 'next-auth';
 import Google from 'next-auth/providers/google';
-import { getOwnedSlugsFromCookie } from '@/lib/security';
+import { getOwnerSessionFromCookie, type OwnerCookieSession } from '@/lib/security';
 
 export function isGoogleAuthConfigured(): boolean {
   return Boolean(
@@ -46,13 +46,25 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
   },
 });
 
-export async function checkIsHouseOwner(house: {
-  slug: string;
-  ownerGoogleSub?: string | null;
-}): Promise<boolean> {
-  const ownedSlugs = await getOwnedSlugsFromCookie();
-  if (ownedSlugs.includes(house.slug)) {
-    return true;
+export async function checkIsHouseOwnerWithCookie(
+  house: {
+    slug: string;
+    ownerGoogleSub?: string | null;
+    ownerCodeVersion?: number | null;
+  },
+  ownerCookie: OwnerCookieSession
+): Promise<boolean> {
+  if (ownerCookie.slugs.includes(house.slug)) {
+    const requiredVersion =
+      typeof house.ownerCodeVersion === 'number' &&
+      Number.isInteger(house.ownerCodeVersion) &&
+      house.ownerCodeVersion >= 1
+        ? house.ownerCodeVersion
+        : 1;
+    const cookieVersion = ownerCookie.versions[house.slug] ?? 1;
+    if (cookieVersion >= requiredVersion) {
+      return true;
+    }
   }
 
   if (!house.ownerGoogleSub) {
@@ -65,4 +77,13 @@ export async function checkIsHouseOwner(house: {
   } catch {
     return false;
   }
+}
+
+export async function checkIsHouseOwner(house: {
+  slug: string;
+  ownerGoogleSub?: string | null;
+  ownerCodeVersion?: number | null;
+}): Promise<boolean> {
+  const ownerCookie = await getOwnerSessionFromCookie();
+  return checkIsHouseOwnerWithCookie(house, ownerCookie);
 }

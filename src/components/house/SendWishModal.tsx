@@ -23,6 +23,15 @@ import {
   MAX_WISH_MESSAGE_LENGTH,
   MIN_ITEMS_PER_WISH,
 } from '@/lib/constants';
+import {
+  SEND_CARD_PREVIEW_SIZES,
+  SEND_CARD_THUMB_SIZES,
+  SEND_CARD_ZOOM_SIZES,
+  preloadAdjacentCardTemplates,
+  preloadAllCardThumbnails,
+  preloadCardTemplateImage,
+  preloadLuckyEnvelopeModal,
+} from '@/lib/predictive-preload';
 import { TET_ITEM_MAP, TET_ITEMS, type TetItemId } from '@/lib/tet-items';
 import type {
   CardTemplate,
@@ -133,6 +142,25 @@ function SendWishModalBody({
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [onClose, zoomOpen]);
+
+  // Step 1 -> warm default card preview & tiny 64px thumbnails while user browses gifts
+  useEffect(() => {
+    preloadCardTemplateImage('thiep-01', SEND_CARD_PREVIEW_SIZES, 'intent');
+    preloadAllCardThumbnails('idle');
+  }, []);
+
+  // Step 2 -> user spends 15-45s typing wish: pre-decode active & neighbor cards + LuckyEnvelopeModal
+  useEffect(() => {
+    if (step === 2) {
+      preloadCardTemplateImage(cardTemplate, SEND_CARD_PREVIEW_SIZES, 'imminent');
+      preloadAdjacentCardTemplates(cardTemplate, SEND_CARD_PREVIEW_SIZES, 'intent');
+      preloadAllCardThumbnails('intent');
+      preloadLuckyEnvelopeModal('intent');
+    } else if (step === 3) {
+      preloadAdjacentCardTemplates(cardTemplate, SEND_CARD_PREVIEW_SIZES, 'imminent');
+      preloadLuckyEnvelopeModal('imminent');
+    }
+  }, [step, cardTemplate]);
 
   useEffect(() => {
     if (step !== 3) return;
@@ -334,19 +362,19 @@ function SendWishModalBody({
         onClick={(event) => event.stopPropagation()}
       >
         {/* Header */}
-        <div className="flex items-start justify-between border-b border-[#f5c16c]/18 px-5 pt-5 pb-4 sm:px-7">
-          <div className="flex items-center gap-3 pr-4">
-            <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl border border-[#f5c16c]/45 bg-[#d62828]/25 text-[#ffd98a]">
-              <Gift className="h-5 w-5" />
+        <div className="flex shrink-0 items-center justify-between gap-2 border-b border-[#f5c16c]/18 px-4 py-2.5 sm:px-7 sm:py-3.5">
+          <div className="flex min-w-0 items-center gap-2.5 sm:gap-3">
+            <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl border border-[#f5c16c]/45 bg-[#d62828]/25 text-[#ffd98a] sm:h-10 sm:w-10 sm:rounded-2xl">
+              <Gift className="h-4 w-4 sm:h-5 sm:w-5" />
             </div>
-            <div>
+            <div className="min-w-0">
               <h2
                 id="send-wish-title"
-                className="font-serif text-xl font-bold text-[#ffd98a]"
+                className="font-serif text-base font-bold leading-tight text-[#ffd98a] sm:text-xl"
               >
                 Gửi lời chúc Tết
               </h2>
-              <p className="text-xs text-[#d8bfc4]">
+              <p className="truncate text-[11px] leading-tight text-[#d8bfc4] sm:text-xs">
                 Bước {step} / 3 •{' '}
                 {step === 1
                   ? 'Chọn quà Tết'
@@ -361,7 +389,7 @@ function SendWishModalBody({
             type="button"
             onClick={onClose}
             aria-label="Đóng"
-            className="flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-full border border-[#f5c16c]/25 bg-[#2a111a]/70 text-[#f5dec9] transition hover:border-[#f5c16c]/60 hover:text-white"
+            className="flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-full border border-[#f5c16c]/25 bg-[#2a111a]/70 text-[#f5dec9] transition hover:border-[#f5c16c]/60 hover:text-white sm:h-9 sm:w-9"
           >
             <X className="h-4 w-4" />
           </button>
@@ -536,6 +564,14 @@ function SendWishModalBody({
                 </button>
                 <button
                   type="button"
+                  onPointerEnter={() => {
+                    preloadCardTemplateImage(cardTemplate, SEND_CARD_PREVIEW_SIZES, 'imminent');
+                    preloadAllCardThumbnails('intent');
+                  }}
+                  onTouchStart={() => {
+                    preloadCardTemplateImage(cardTemplate, SEND_CARD_PREVIEW_SIZES, 'imminent');
+                    preloadAllCardThumbnails('intent');
+                  }}
                   onClick={handleNextStep}
                   disabled={selectedItems.length < MIN_ITEMS_PER_WISH}
                   className="tet-btn-primary inline-flex cursor-pointer items-center gap-2 rounded-2xl px-6 py-3 text-sm font-semibold"
@@ -695,6 +731,16 @@ function SendWishModalBody({
                 </button>
                 <button
                   type="button"
+                  onPointerEnter={() => {
+                    preloadCardTemplateImage(cardTemplate, SEND_CARD_PREVIEW_SIZES, 'imminent');
+                    preloadAdjacentCardTemplates(cardTemplate, SEND_CARD_PREVIEW_SIZES, 'imminent');
+                    preloadLuckyEnvelopeModal('imminent');
+                  }}
+                  onTouchStart={() => {
+                    preloadCardTemplateImage(cardTemplate, SEND_CARD_PREVIEW_SIZES, 'imminent');
+                    preloadAdjacentCardTemplates(cardTemplate, SEND_CARD_PREVIEW_SIZES, 'imminent');
+                    preloadLuckyEnvelopeModal('imminent');
+                  }}
                   onClick={handleGoToCardStep}
                   className="tet-btn-primary inline-flex flex-1 cursor-pointer items-center justify-center gap-2 rounded-2xl px-6 py-3 text-sm font-semibold sm:flex-none"
                 >
@@ -707,10 +753,13 @@ function SendWishModalBody({
         ) : (
           <form onSubmit={handleSubmit} className="flex min-h-0 flex-1 flex-col">
             {/* Live Preview Area */}
-            <div className="flex min-h-0 flex-1 flex-col items-center justify-center overflow-y-auto px-4 pt-3 pb-2 sm:px-7">
+            <div className="flex min-h-0 flex-1 flex-col items-center overflow-y-auto px-3 py-2 sm:px-7 sm:py-3">
+              <div className="my-auto flex w-full flex-col items-center">
               <div
                 className="relative mx-auto w-full"
-                style={{ maxWidth: 'min(290px, 72vw, calc(50dvh * 9 / 16))' }}
+                style={{
+                  maxWidth: 'min(290px, 72vw, calc((92dvh - 280px) * 9 / 16))',
+                }}
               >
                 <TetGreetingCard
                   templateId={cardTemplate}
@@ -718,10 +767,13 @@ function SendWishModalBody({
                   message={message.trim()}
                   senderName={displaySenderName}
                   priority
-                  sizes="(max-width: 640px) 72vw, 300px"
+                  sizes={SEND_CARD_PREVIEW_SIZES}
                 />
                 <button
                   type="button"
+                  onPointerEnter={() => preloadCardTemplateImage(cardTemplate, SEND_CARD_ZOOM_SIZES, 'imminent')}
+                  onTouchStart={() => preloadCardTemplateImage(cardTemplate, SEND_CARD_ZOOM_SIZES, 'imminent')}
+                  onFocus={() => preloadCardTemplateImage(cardTemplate, SEND_CARD_ZOOM_SIZES, 'imminent')}
                   onClick={() => setZoomOpen(true)}
                   aria-label="Phóng to xem trước thiệp"
                   className="absolute right-2 bottom-2 inline-flex cursor-pointer items-center gap-1 rounded-full border border-[#f5c16c]/50 bg-[#1a0a11]/80 px-2.5 py-1 text-[10px] font-semibold text-[#ffe3a3] backdrop-blur-md transition hover:border-[#f5c16c] hover:bg-[#2a111a]"
@@ -732,7 +784,7 @@ function SendWishModalBody({
               </div>
 
               {/* Active Template Bar */}
-              <div className="mt-2.5 flex w-full max-w-sm items-center justify-between gap-2 rounded-full border border-[#f5c16c]/25 bg-[#1a0a11]/75 px-1.5 py-1">
+              <div className="mt-1.5 flex w-full max-w-sm items-center justify-between gap-2 rounded-full border border-[#f5c16c]/25 bg-[#1a0a11]/75 px-1.5 py-0.5 sm:mt-2.5 sm:py-1">
                 <button
                   type="button"
                   onClick={() => selectAdjacentTemplate(-1)}
@@ -758,10 +810,11 @@ function SendWishModalBody({
                   <ChevronRight className="h-4 w-4" />
                 </button>
               </div>
+              </div>
             </div>
 
             {/* Horizontal Swipeable Card Thumbnail Picker */}
-            <div className="border-t border-[#f5c16c]/14 bg-[#16080e]/70 px-3 py-2.5 sm:px-5">
+            <div className="shrink-0 border-t border-[#f5c16c]/14 bg-[#16080e]/70 px-3 py-2 sm:px-5 sm:py-2.5">
               <div className="flex snap-x snap-mandatory gap-2 overflow-x-auto pb-1">
                 {CARD_TEMPLATES.map((tpl) => {
                   const active = cardTemplate === tpl.id;
@@ -772,10 +825,13 @@ function SendWishModalBody({
                         thumbRefs.current[tpl.id] = el;
                       }}
                       type="button"
+                      onPointerEnter={() => preloadCardTemplateImage(tpl.id, SEND_CARD_PREVIEW_SIZES, 'imminent')}
+                      onTouchStart={() => preloadCardTemplateImage(tpl.id, SEND_CARD_PREVIEW_SIZES, 'imminent')}
+                      onFocus={() => preloadCardTemplateImage(tpl.id, SEND_CARD_PREVIEW_SIZES, 'imminent')}
                       onClick={() => setCardTemplate(tpl.id)}
                       aria-label={`Chọn mẫu ${tpl.name}`}
                       aria-pressed={active}
-                      className={`relative w-[56px] shrink-0 snap-center cursor-pointer overflow-hidden rounded-xl border-2 transition sm:w-[64px] ${
+                      className={`relative w-[46px] shrink-0 snap-center cursor-pointer overflow-hidden rounded-xl border-2 transition sm:w-[60px] ${
                         active
                           ? 'scale-[1.03] border-[#ffd98a] shadow-[0_0_16px_rgba(255,217,138,0.4)]'
                           : 'border-[#f5c16c]/18 opacity-70 hover:border-[#f5c16c]/50 hover:opacity-100'
@@ -786,7 +842,7 @@ function SendWishModalBody({
                           src={tpl.imageSrc}
                           alt={tpl.name}
                           fill
-                          sizes="64px"
+                          sizes={SEND_CARD_THUMB_SIZES}
                           className="object-fill"
                         />
                       </div>
@@ -802,7 +858,7 @@ function SendWishModalBody({
             </div>
 
             {/* Sticky Submit Footer */}
-            <div className="border-t border-[#f5c16c]/18 bg-[#1c0c13]/95 px-5 py-3.5 sm:px-7">
+            <div className="shrink-0 border-t border-[#f5c16c]/18 bg-[#1c0c13]/95 px-4 py-2.5 sm:px-7 sm:py-3.5">
               {submitting ? (
                 <div className="mb-3">
                   <CuteTetLoader
@@ -890,7 +946,7 @@ function SendWishModalBody({
                 message={message.trim()}
                 senderName={displaySenderName}
                 priority
-                sizes="(max-width: 640px) 92vw, 400px"
+                sizes={SEND_CARD_ZOOM_SIZES}
               />
             </div>
             <p className="mt-3 text-xs text-[#d8bfc4]">
@@ -902,3 +958,5 @@ function SendWishModalBody({
     </div>
   );
 }
+
+export default SendWishModal;
