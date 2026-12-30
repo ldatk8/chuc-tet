@@ -101,6 +101,8 @@ const HouseSchema = new Schema<IHouse>(
   }
 );
 
+HouseSchema.index({ wishCount: -1, updatedAt: -1 });
+
 const existingHouseModel = mongoose.models.House as Model<IHouse> | undefined;
 if (
   existingHouseModel &&

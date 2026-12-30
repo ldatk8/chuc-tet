@@ -22,6 +22,7 @@ import {
 import { useTetMusic } from '@/components/audio/TetMusicProvider';
 import type { RoomSnapshotResult } from '@/components/room3d/types';
 import { computeAutoPlayReadMs, preloadGiaoThuaAssets } from '@/lib/giao-thua';
+import { getHousePath, getHouseUrl } from '@/lib/house-url';
 import {
   playCountdownTick,
   playEnvelopeUnseal,
@@ -124,8 +125,8 @@ function GiaoThuaCinemaSession({
   const [cardExportLoading, setCardExportLoading] = useState(false);
   const [cardExportError, setCardExportError] = useState<string | null>(null);
 
-  const [hidePrivate, setHidePrivate] = useState(true);
-  const [includeQr, setIncludeQr] = useState(true);
+  const [hidePrivate, setHidePrivate] = useState(false);
+  const [includeQr, setIncludeQr] = useState(false);
   const [posterImage, setPosterImage] = useState<ExportedImageResult | null>(null);
   const [posterLoading, setPosterLoading] = useState(false);
   const [posterError, setPosterError] = useState<string | null>(null);
@@ -149,10 +150,10 @@ function GiaoThuaCinemaSession({
 
   const shareUrl = useMemo(() => {
     if (typeof window === 'undefined') {
-      return `/nha/${house.slug}`;
+      return getHousePath(house.slug, house.ownerName);
     }
-    return `${window.location.origin}/nha/${house.slug}`;
-  }, [house.slug]);
+    return getHouseUrl(window.location.origin, house.slug, house.ownerName);
+  }, [house.slug, house.ownerName]);
 
   useEffect(() => {
     unlockGiaoThuaSfx();

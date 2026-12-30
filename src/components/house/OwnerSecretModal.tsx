@@ -11,6 +11,7 @@ import {
   Share2,
   ShieldAlert,
 } from 'lucide-react';
+import { getHousePath, getHouseUrl } from '@/lib/house-url';
 import {
   buildOwnerCodeBackupText,
   downloadOwnerCodeBackup,
@@ -98,8 +99,8 @@ export function OwnerSecretModal({
 
   const shareUrl =
     typeof window !== 'undefined'
-      ? `${window.location.origin}/nha/${slug}`
-      : `/nha/${slug}`;
+      ? getHouseUrl(window.location.origin, slug, ownerName)
+      : getHousePath(slug, ownerName);
 
   async function handleCopy() {
     const ok = await copyTextWithFallback(ownerCode);
@@ -113,7 +114,7 @@ export function OwnerSecretModal({
   function handleDownload() {
     const origin =
       typeof window !== 'undefined' ? window.location.origin : '';
-    downloadOwnerCodeBackup({ slug, houseTitle, ownerCode, origin });
+    downloadOwnerCodeBackup({ slug, houseTitle, ownerCode, origin, ownerName });
     setDownloaded(true);
     setHasSavedCode(true);
   }
@@ -126,6 +127,7 @@ export function OwnerSecretModal({
       houseTitle,
       ownerCode,
       origin,
+      ownerName,
     });
 
     await copyTextWithFallback(backupText);

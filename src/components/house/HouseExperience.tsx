@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import dynamic from 'next/dynamic';
 import Link from 'next/link';
 import {
@@ -30,6 +30,7 @@ import {
   createDemoGiaoThuaWishes,
   preloadGiaoThuaAssets,
 } from '@/lib/giao-thua';
+import { recordVisitedHouseSlug } from '@/lib/neighborhood';
 import { TET_ITEM_MAP } from '@/lib/tet-items';
 import { computeTotalPages, getTakenFixedItems } from '@/lib/room-slots';
 import type {
@@ -123,6 +124,10 @@ export function HouseExperience({
     wishesRef.current = wishes;
   }, [wishes]);
 
+  useEffect(() => {
+    recordVisitedHouseSlug(house.slug);
+  }, [house.slug]);
+
   const handleSnapshotReady = useCallback(
     (capture: RoomSnapshotCaptureFn | null) => {
       captureSnapshotRef.current = capture;
@@ -135,6 +140,13 @@ export function HouseExperience({
 
   // Toast feedback
   const [toast, setToast] = useState<string | null>(null);
+
+  useLayoutEffect(() => {
+    return () => {
+      setListOpen(false);
+      setToast(null);
+    };
+  }, []);
 
   const totalPages = useMemo(() => {
     const computed = computeTotalPages(wishes);
@@ -503,16 +515,27 @@ export function HouseExperience({
 
       {/* Top Navigation Bar */}
       <header className="pointer-events-none relative z-30 flex items-center justify-between gap-2 px-3 pt-[max(0.75rem,env(safe-area-inset-top))] sm:px-5 sm:pt-4">
-        <Link
-          href="/"
-          className="tet-glass pointer-events-auto inline-flex items-center gap-2 rounded-full px-3.5 py-2 text-xs font-semibold text-[#ffd98a] transition hover:border-[#f5c16c]/55 sm:text-sm"
-        >
-          <span aria-hidden="true" className="text-base leading-none">
-            🏮
-          </span>
-          <span className="hidden sm:inline">Nhà Tết Sum Vầy</span>
-          <span className="sm:hidden">Trang chủ</span>
-        </Link>
+        <div className="pointer-events-auto flex items-center gap-1.5 sm:gap-2">
+          <Link
+            href="/"
+            className="tet-glass inline-flex items-center gap-1.5 rounded-full px-3 py-2 text-xs font-semibold text-[#ffd98a] transition hover:border-[#f5c16c]/55 sm:px-3.5 sm:text-sm"
+          >
+            <span aria-hidden="true" className="text-base leading-none">
+              🏮
+            </span>
+            <span className="hidden sm:inline">Trang chủ</span>
+          </Link>
+
+          <Link
+            href="/khu-pho"
+            className="tet-glass inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full px-3 py-2 text-xs font-semibold text-[#f7e7d8] transition hover:border-[#f5c16c]/55 hover:text-[#ffd98a] sm:px-3.5"
+          >
+            <span aria-hidden="true" className="text-sm leading-none">
+              🏘️
+            </span>
+            <span>Khu phố</span>
+          </Link>
+        </div>
 
         <div className="pointer-events-auto flex items-center gap-1.5 sm:gap-2">
           <TetMusicControl />
@@ -545,15 +568,7 @@ export function HouseExperience({
             </>
           ) : (
             <>
-              <Link
-                href="/#tao-phong-tet"
-                className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-[#f5c16c]/55 bg-[#a61921]/85 px-3 py-2 text-xs font-semibold text-[#fff6e5] shadow-[0_6px_18px_rgba(166,25,33,0.35)] backdrop-blur-md transition hover:bg-[#c21e28]"
-              >
-                <Home className="h-3.5 w-3.5 text-[#ffd98a]" />
-                <span className="whitespace-nowrap">Tạo nhà riêng</span>
-              </Link>
-
-              <button
+<button
                 type="button"
                 onPointerEnter={anticipateOwnerLogin}
                 onTouchStart={anticipateOwnerLogin}
@@ -576,8 +591,7 @@ export function HouseExperience({
         </h1>
 
         <div className="pointer-events-auto mt-2 flex flex-wrap items-center justify-center gap-2">
-          <span className="inline-flex items-center gap-1.5 rounded-full border border-[#f5c16c]/25 bg-[#1d0b13]/75 px-3 py-1 text-xs font-medium text-[#f7e7d8] backdrop-blur-md">
-            <Sparkles className="h-3.5 w-3.5 text-[#ffd98a]" />
+          <span className="inline-flex items-center rounded-full border border-[#f5c16c]/25 bg-[#1d0b13]/75 px-3 py-1 text-xs font-medium text-[#f7e7d8] backdrop-blur-md">
             <span>{house.wishCount} lời chúc</span>
           </span>
 
@@ -647,7 +661,7 @@ export function HouseExperience({
                   <Sparkles className="h-3.5 w-3.5 text-[#ffd98a]" />
                   <span>Giao thừa sau {approachingSeconds}s</span>
                 </button>
-              ) : (
+              ) : process.env.NODE_ENV !== 'production' ? (
                 <button
                   type="button"
                   onPointerEnter={anticipateGiaoThuaCinema}
@@ -659,12 +673,11 @@ export function HouseExperience({
                       initialPhase: 'countdown',
                     })
                   }
-                  className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-[#f5c16c]/45 bg-[#2a111a]/82 px-3 py-1.5 text-xs font-semibold text-[#ffd98a] backdrop-blur-md transition hover:border-[#f5c16c] hover:bg-[#3a1624]"
+                  className="inline-flex cursor-pointer items-center rounded-full border border-[#f5c16c]/45 bg-[#2a111a]/82 px-3 py-1.5 text-xs font-semibold text-[#ffd98a] backdrop-blur-md transition hover:border-[#f5c16c] hover:bg-[#3a1624]"
                 >
-                  <Sparkles className="h-3.5 w-3.5" />
                   <span>Xem thử Giao thừa</span>
                 </button>
-              )}
+              ) : null}
 
               <button
                 type="button"
@@ -997,6 +1010,7 @@ export function HouseExperience({
         <OwnerLoginModal
           open={loginOpen}
           slug={house.slug}
+          ownerName={house.ownerName}
           googleAuthEnabled={house.googleAuthEnabled}
           onClose={() => setLoginOpen(false)}
           onSuccess={async () => {

@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import {
   Check,
   ChevronDown,
@@ -25,8 +25,13 @@ export function TetMusicControl() {
     warmTrack,
   } = useTetMusic();
 
+  const volumeInputId = useId();
   const [menuOpen, setMenuOpen] = useState(false);
   const containerRef = useRef<HTMLDivElement | null>(null);
+
+  useLayoutEffect(() => {
+    return () => setMenuOpen(false);
+  }, []);
 
   useEffect(() => {
     if (!menuOpen) {
@@ -192,11 +197,11 @@ export function TetMusicControl() {
 
           <div className="mt-2 flex items-center gap-2 border-t border-[#f5c16c]/15 px-2 pt-2.5 pb-1">
             <Volume2 className="h-3.5 w-3.5 shrink-0 text-[#ffd98a]" />
-            <label htmlFor="tet-music-volume" className="sr-only">
+            <label htmlFor={volumeInputId} className="sr-only">
               Âm lượng nhạc nền
             </label>
             <input
-              id="tet-music-volume"
+              id={volumeInputId}
               type="range"
               min={0}
               max={100}

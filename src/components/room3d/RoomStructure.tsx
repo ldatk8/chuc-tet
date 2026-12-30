@@ -1934,31 +1934,31 @@ export function RoomStructure({
       {/* === STAGE 2: TALL TRADITIONAL LATTICED WINDOW WITH SILL DECOR === */}
       {buildStage >= 2 && (
         <group position={[-4.12, 2.54, -0.78]}>
-          <mesh position={[0, 1.11, 0]} castShadow>
-            <boxGeometry args={[0.44, 0.12, 2.18]} />
+          <mesh position={[-0.08, 1.08, 0]} castShadow>
+            <boxGeometry args={[0.56, 0.14, 2.24]} />
             <meshStandardMaterial map={darkWoodTex} roughness={0.46} />
           </mesh>
-          <mesh position={[0.04, -1.11, 0]} castShadow receiveShadow>
-            <boxGeometry args={[0.56, 0.13, 2.26]} />
+          <mesh position={[-0.02, -1.08, 0]} castShadow receiveShadow>
+            <boxGeometry args={[0.68, 0.14, 2.3]} />
             <meshStandardMaterial map={darkWoodTex} roughness={0.44} />
           </mesh>
-          <mesh position={[0, 0, -1.06]} castShadow>
-            <boxGeometry args={[0.44, 2.18, 0.12]} />
+          <mesh position={[-0.08, 0, -1.04]} castShadow>
+            <boxGeometry args={[0.54, 2.02, 0.14]} />
             <meshStandardMaterial map={darkWoodTex} roughness={0.46} />
           </mesh>
-          <mesh position={[0, 0, 1.06]} castShadow>
-            <boxGeometry args={[0.44, 2.18, 0.12]} />
+          <mesh position={[-0.08, 0, 1.04]} castShadow>
+            <boxGeometry args={[0.54, 2.02, 0.14]} />
             <meshStandardMaterial map={darkWoodTex} roughness={0.46} />
           </mesh>
 
           <mesh position={[-0.08, 0, 0]}>
-            <boxGeometry args={[0.075, 2.1, 0.075]} />
+            <boxGeometry args={[0.075, 2.02, 0.075]} />
             <meshStandardMaterial map={woodTex} roughness={0.48} />
           </mesh>
           {[-0.5, 0.5].map((zOff, i) => (
             <group key={`pane-${i}`} position={[-0.08, 0, zOff]}>
               <mesh>
-                <boxGeometry args={[0.045, 2.08, 0.045]} />
+                <boxGeometry args={[0.045, 2.02, 0.045]} />
                 <meshStandardMaterial map={woodTex} roughness={0.5} />
               </mesh>
               {[-0.52, 0, 0.52].map((yOff, j) => (
@@ -1975,7 +1975,7 @@ export function RoomStructure({
           ))}
 
           {/* EXTRA DECOR: Mini glowing amber candle lantern & porcelain bud vase on deep window sill */}
-          <group position={[0.17, -1.03, 0.58]}>
+          <group position={[0.17, -1.01, 0.58]}>
             <mesh position={[0, 0.075, 0]} castShadow>
               <cylinderGeometry args={[0.055, 0.06, 0.14, 12]} />
               <meshStandardMaterial
@@ -1990,7 +1990,7 @@ export function RoomStructure({
               <meshStandardMaterial color={palette.woodDark} roughness={0.45} />
             </mesh>
           </group>
-          <group position={[0.17, -1.03, -0.58]}>
+          <group position={[0.17, -1.01, -0.58]}>
             <mesh position={[0, 0.08, 0]} castShadow>
               <sphereGeometry args={[0.062, 12, 10]} />
               <meshStandardMaterial color="#f6f2e8" roughness={0.2} />
@@ -2001,26 +2001,10 @@ export function RoomStructure({
             </mesh>
           </group>
 
-          {/* Tight shadow-box starry twilight sky with fireworks recessed cleanly behind window */}
-          <mesh position={[-0.36, 0, 0]} rotation={[0, Math.PI / 2, 0]}>
-            <planeGeometry args={[2.08, 2.18]} />
+          {/* Starry twilight sky recessed cleanly behind the full-depth wood window frame (no coplanar z-fighting) */}
+          <mesh position={[-0.365, 0, 0]} rotation={[0, Math.PI / 2, 0]}>
+            <planeGeometry args={[2.12, 2.16]} />
             <meshBasicMaterial map={skyTexture} />
-          </mesh>
-          <mesh position={[-0.2, 1.09, 0]} rotation={[Math.PI / 2, 0, 0]}>
-            <planeGeometry args={[0.38, 2.12]} />
-            <meshBasicMaterial color={palette.skyTop} />
-          </mesh>
-          <mesh position={[-0.2, -1.09, 0]} rotation={[-Math.PI / 2, 0, 0]}>
-            <planeGeometry args={[0.38, 2.12]} />
-            <meshBasicMaterial color={palette.skyBottom} />
-          </mesh>
-          <mesh position={[-0.2, 0, -1.04]} rotation={[0, 0, 0]}>
-            <planeGeometry args={[0.38, 2.18]} />
-            <meshBasicMaterial color={palette.skyTop} />
-          </mesh>
-          <mesh position={[-0.2, 0, 1.04]} rotation={[0, Math.PI, 0]}>
-            <planeGeometry args={[0.38, 2.18]} />
-            <meshBasicMaterial color={palette.skyTop} />
           </mesh>
         </group>
       )}

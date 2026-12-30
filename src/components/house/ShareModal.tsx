@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react';
 import { QRCodeSVG } from 'qrcode.react';
 import { Check, Copy, QrCode, Share2, X } from 'lucide-react';
+import { getHousePath, getHouseUrl } from '@/lib/house-url';
 
 interface ShareModalProps {
   open: boolean;
@@ -40,8 +41,8 @@ export function ShareModal({
 
   const shareUrl =
     typeof window !== 'undefined'
-      ? `${window.location.origin}/nha/${slug}`
-      : `/nha/${slug}`;
+      ? getHouseUrl(window.location.origin, slug, ownerName)
+      : getHousePath(slug, ownerName);
 
   async function handleCopy() {
     try {

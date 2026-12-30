@@ -200,6 +200,7 @@ export async function POST(req: Request): Promise<NextResponse> {
       ok: true,
       isOwner: true,
       slug: matchedHouse.slug,
+      ownerName: matchedHouse.ownerName,
     });
   } catch (error) {
     console.error('[POST /api/houses/verify-code]', error);

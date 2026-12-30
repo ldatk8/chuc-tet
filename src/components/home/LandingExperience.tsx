@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import dynamic from 'next/dynamic';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
@@ -26,6 +26,7 @@ const OwnerSecretModal = dynamic(
 import { THEME_OPTIONS } from '@/components/house/ui-meta';
 import { CuteTetLoader } from '@/components/ui/CuteTetLoader';
 import { MAX_HOUSE_TITLE_LENGTH, MAX_OWNER_NAME_LENGTH } from '@/lib/constants';
+import { getHousePath } from '@/lib/house-url';
 import type { HouseTheme, PublicHouseDTO } from '@/types/house';
 
 interface LandingExperienceProps {
@@ -63,6 +64,9 @@ export function LandingExperience({
   const [ownerName, setOwnerName] = useState('');
   const [title, setTitle] = useState('');
   const [theme, setTheme] = useState<HouseTheme>('bac');
+  const [warmedThemes, setWarmedThemes] = useState<ReadonlySet<HouseTheme>>(
+    () => new Set<HouseTheme>(['bac'])
+  );
 
   const [creating, setCreating] = useState(false);
   const [createError, setCreateError] = useState<string | null>(null);
@@ -71,6 +75,9 @@ export function LandingExperience({
   const [createdHouse, setCreatedHouse] = useState<PublicHouseDTO | null>(null);
   const [createdOwnerCode, setCreatedOwnerCode] = useState<string | null>(null);
   const [navigatingToRoom, setNavigatingToRoom] = useState(false);
+
+  // Track which flow triggered navigation so Activity hide cleanup resets only completed flows
+  const pendingResetFlowRef = useRef<'create' | 'return' | null>(null);
 
   // Create form input ref for focus on quick-jump CTA
   const ownerNameInputRef = useRef<HTMLInputElement | null>(null);
@@ -81,17 +88,82 @@ export function LandingExperience({
   const [returning, setReturning] = useState(false);
   const [returnError, setReturnError] = useState<string | null>(null);
 
+  const warmThemePreview = useCallback((targetTheme: HouseTheme) => {
+    setWarmedThemes((prev) => {
+      if (prev.has(targetTheme)) {
+        return prev;
+      }
+      const next = new Set(prev);
+      next.add(targetTheme);
+      return next;
+    });
+  }, []);
+
   const anticipateCreateFlow = useCallback(
     (targetTheme: HouseTheme = theme) => {
+      warmThemePreview(targetTheme);
       preloadOwnerSecretModal('intent');
       warmRoomAssetsForTheme(targetTheme, 'intent');
     },
-    [theme]
+    [theme, warmThemePreview]
+  );
+
+  const handleSelectTheme = useCallback(
+    (targetTheme: HouseTheme) => {
+      setTheme(targetTheme);
+      anticipateCreateFlow(targetTheme);
+    },
+    [anticipateCreateFlow]
   );
 
   const anticipateReturnFlow = useCallback(() => {
     warmRoomAssetsForTheme(theme, 'intent');
   }, [theme]);
+
+  // Reset transient loading overlay and completed-flow state when Next.js Cache Components
+  // hides `/` inside React <Activity mode="hidden"> during client-side navigation.
+  useLayoutEffect(() => {
+    return () => {
+      setNavigatingToRoom(false);
+      setCreating(false);
+      setReturning(false);
+
+      const completedFlow = pendingResetFlowRef.current;
+      if (completedFlow === 'create') {
+        pendingResetFlowRef.current = null;
+        setCreatedHouse(null);
+        setCreatedOwnerCode(null);
+        setOwnerName('');
+        setTitle('');
+        setCreateError(null);
+      } else if (completedFlow === 'return') {
+        pendingResetFlowRef.current = null;
+        setReturnCode('');
+        setReturnError(null);
+      }
+    };
+  }, []);
+
+  // Safety fallback: if client navigation stalls or fails while `/` stays visible,
+  // dismiss the blocking overlay so the user can retry instead of spinning forever.
+  useEffect(() => {
+    if (!navigatingToRoom) {
+      return;
+    }
+    const timeoutId = window.setTimeout(() => {
+      const stalledFlow = pendingResetFlowRef.current;
+      pendingResetFlowRef.current = null;
+      setNavigatingToRoom(false);
+      const message =
+        'Không thể mở gian phòng lúc này. Vui lòng kiểm tra kết nối và thử lại.';
+      if (stalledFlow === 'return') {
+        setReturnError(message);
+      } else {
+        setCreateError(message);
+      }
+    }, 12_000);
+    return () => window.clearTimeout(timeoutId);
+  }, [navigatingToRoom]);
 
   // Idle background warmup on fast networks so 3D bundle begins caching after LCP settles
   useEffect(() => {
@@ -106,7 +178,7 @@ export function LandingExperience({
     if (!createdHouse) {
       return;
     }
-    router.prefetch(`/nha/${createdHouse.slug}`, { kind: 'navigation' });
+    router.prefetch(getHousePath(createdHouse.slug, createdHouse.ownerName), { kind: 'navigation' });
     warmRoomAssetsForTheme(createdHouse.theme, 'imminent');
     preloadShareModal('intent');
   }, [createdHouse, router]);
@@ -180,6 +252,7 @@ export function LandingExperience({
         ok?: boolean;
         isOwner?: boolean;
         slug?: string;
+        ownerName?: string;
         error?: string;
       };
 
@@ -191,9 +264,11 @@ export function LandingExperience({
         return;
       }
 
-      router.prefetch(`/nha/${data.slug}`, { kind: 'navigation' });
+      const housePath = getHousePath(data.slug, data.ownerName);
+      router.prefetch(housePath, { kind: 'navigation' });
+      pendingResetFlowRef.current = 'return';
       setNavigatingToRoom(true);
-      router.push(`/nha/${data.slug}`);
+      router.push(housePath);
     } catch {
       setReturnError('Không thể kết nối máy chủ lúc này. Vui lòng thử lại.');
     } finally {
@@ -245,6 +320,13 @@ export function LandingExperience({
         </div>
 
         <div className="flex shrink-0 items-center gap-2">
+          <Link
+            href="/khu-pho"
+            className="hidden h-10 items-center gap-1.5 rounded-2xl border border-[#f5c16c]/45 bg-[#2a111d]/85 px-3 text-xs font-bold text-[#ffd98a] shadow-[0_0_20px_rgba(245,193,108,0.16)] transition hover:border-[#ffd98a] active:scale-96 sm:inline-flex"
+          >
+            <span aria-hidden="true">🏘️</span>
+            <span>Khu Phố</span>
+          </Link>
           <TetMusicControl />
         </div>
       </header>
@@ -263,8 +345,8 @@ export function LandingExperience({
 
  
 
-              {/* Mobile quick-jump CTA: scroll to create form & focus owner name input */}
-              <div className="pt-1 lg:hidden">
+              {/* Mobile quick-jump CTA + Khu Phố link side-by-side */}
+              <div className="flex items-center justify-center gap-2 pt-1 lg:hidden">
                 <button
                   type="button"
                   onPointerEnter={() => anticipateCreateFlow()}
@@ -277,17 +359,30 @@ export function LandingExperience({
                       ownerNameInputRef.current?.focus({ preventScroll: true });
                     }, 350);
                   }}
-                  className="tet-btn-primary inline-flex cursor-pointer items-center gap-2 rounded-full px-5 py-2.5 text-sm font-bold shadow-lg"
+                  className="tet-btn-primary inline-flex h-11 min-w-0 flex-1 cursor-pointer items-center justify-center gap-1.5 whitespace-nowrap rounded-full px-3.5 text-[13.5px] font-bold shadow-lg sm:flex-none sm:gap-2 sm:px-5 sm:text-sm"
                 >
-                  <Sparkles className="h-4 w-4 text-[#ffd98a]" />
-                  <span>Tạo phòng Tết của tôi ngay</span>
+                  <Sparkles className="h-4 w-4 shrink-0 text-[#ffd98a]" />
+                  <span className="sm:hidden">Tạo phòng Tết</span>
+                  <span className="hidden sm:inline">Tạo phòng Tết của tôi ngay</span>
                   <span aria-hidden="true">↓</span>
                 </button>
+
+                <Link
+                  href="/khu-pho"
+                  aria-label="Vào khu phố Tết 3D"
+                  className="inline-flex h-11 shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-full border border-[#f5c16c]/55 bg-[#2a111d]/90 px-4 text-[13.5px] font-bold text-[#ffd98a] shadow-[0_6px_20px_rgba(0,0,0,0.3)] backdrop-blur-md transition hover:border-[#ffd98a] active:scale-96 sm:hidden"
+                >
+                  <span aria-hidden="true">🏘️</span>
+                  <span>Khu Phố</span>
+                </Link>
               </div>
             </div>
 
-            {/* Mobile-First Crisp Static Room Preview */}
-            <HeroRoomPreview />
+            {/* Mobile-First Crisp Static Room Preview synced with selected theme */}
+            <HeroRoomPreview
+              theme={theme}
+              warmedThemes={warmedThemes}
+            />
 
             {/* Compact Return To My House Panel placed directly between preview image and create form */}
             <div
@@ -451,12 +546,11 @@ export function LandingExperience({
                         <button
                           key={opt.id}
                           type="button"
+                          aria-pressed={active}
                           onPointerEnter={() => anticipateCreateFlow(opt.id)}
                           onTouchStart={() => anticipateCreateFlow(opt.id)}
-                          onClick={() => {
-                            setTheme(opt.id);
-                            anticipateCreateFlow(opt.id);
-                          }}
+                          onFocus={() => anticipateCreateFlow(opt.id)}
+                          onClick={() => handleSelectTheme(opt.id)}
                           className={`cursor-pointer rounded-2xl border px-2.5 py-2.5 text-center transition ${
                             active
                               ? 'border-[#f5c16c] bg-[#f5c16c]/18 text-[#fff8eb] shadow-[0_0_18px_rgba(245,193,108,0.2)]'
@@ -472,6 +566,15 @@ export function LandingExperience({
                         </button>
                       );
                     })}
+                  </div>
+
+                  {/* Mobile-only live preview right under theme picker so phone users see changes without scrolling up */}
+                  <div className="mt-2.5 lg:hidden">
+                    <HeroRoomPreview
+                      theme={theme}
+                      warmedThemes={warmedThemes}
+                      compact
+                    />
                   </div>
                 </div>
 
@@ -539,8 +642,9 @@ export function LandingExperience({
           ownerName={createdHouse.ownerName}
           ownerCode={createdOwnerCode}
           onContinue={() => {
+            pendingResetFlowRef.current = 'create';
             setNavigatingToRoom(true);
-            router.push(`/nha/${createdHouse.slug}`);
+            router.push(getHousePath(createdHouse.slug, createdHouse.ownerName));
           }}
         />
       )}

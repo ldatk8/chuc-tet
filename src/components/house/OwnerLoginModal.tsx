@@ -2,10 +2,12 @@
 
 import { useEffect, useState } from 'react';
 import { Lock, Sparkles, X } from 'lucide-react';
+import { getHousePath } from '@/lib/house-url';
 
 interface OwnerLoginModalProps {
   open: boolean;
   slug: string;
+  ownerName?: string;
   googleAuthEnabled: boolean;
   onClose: () => void;
   onSuccess: () => Promise<unknown> | void;
@@ -14,6 +16,7 @@ interface OwnerLoginModalProps {
 export function OwnerLoginModal({
   open,
   slug,
+  ownerName,
   googleAuthEnabled,
   onClose,
   onSuccess,
@@ -81,7 +84,7 @@ export function OwnerLoginModal({
   }
 
   const googleSignInUrl = `/api/auth/signin?callbackUrl=${encodeURIComponent(
-    `/nha/${slug}`
+    getHousePath(slug, ownerName)
   )}`;
 
   return (

@@ -112,4 +112,60 @@ export async function getCachedHouseSnapshot(
  */
 export function invalidateHouseCache(slug: string): void {
   revalidateTag(getHouseCacheTag(slug), 'max');
+  revalidateTag(NEIGHBORHOOD_CACHE_TAG, 'max');
+}
+
+export const NEIGHBORHOOD_CACHE_TAG = 'neighborhood-houses-v2';
+
+export interface CachedNeighborhoodHouseItem {
+  slug: string;
+  ownerName: string;
+  title: string;
+  theme: HouseTheme;
+  wishCount: number;
+  createdAt: string;
+  updatedAt: string;
+}
+
+/**
+ * Cached public neighborhood listing of real user houses (Zero-Leak projection:
+ * excludes all owner codes, emails, Google subs, and recovery ciphertexts).
+ */
+export async function getCachedNeighborhoodHouses(): Promise<
+  CachedNeighborhoodHouseItem[]
+> {
+  'use cache';
+  cacheTag(NEIGHBORHOOD_CACHE_TAG);
+  cacheLife({ stale: 15, revalidate: 25, expire: 300 });
+
+  await connectDB();
+
+  const docs = await House.find({})
+    .select({
+      _id: 0,
+      slug: 1,
+      ownerName: 1,
+      title: 1,
+      theme: 1,
+      wishCount: 1,
+      createdAt: 1,
+      updatedAt: 1,
+    })
+    .sort({ wishCount: -1, updatedAt: -1 })
+    .limit(200)
+    .lean();
+
+  return docs.map((doc) => ({
+    slug: doc.slug,
+    ownerName: doc.ownerName,
+    title: doc.title,
+    theme: doc.theme as HouseTheme,
+    wishCount: typeof doc.wishCount === 'number' ? Math.max(0, doc.wishCount) : 0,
+    createdAt: new Date(doc.createdAt).toISOString(),
+    updatedAt: new Date(doc.updatedAt ?? doc.createdAt).toISOString(),
+  }));
+}
+
+export function invalidateNeighborhoodCache(): void {
+  revalidateTag(NEIGHBORHOOD_CACHE_TAG, 'max');
 }

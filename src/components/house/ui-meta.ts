@@ -1,3 +1,4 @@
+import { getHouseUrl, HOUSE_SLUG_REGEX } from '@/lib/house-url';
 import type {
   CozyLevel,
   HouseTheme,
@@ -118,10 +119,11 @@ export const RARITY_META: Record<
   },
 };
 
-export const HOUSE_SLUG_REGEX = /^[A-Za-z0-9_-]{6,24}$/;
+export { HOUSE_SLUG_REGEX };
 
 /**
- * Extracts a safe house slug from either a bare slug or a full URL like
+ * Extracts a safe house slug from a bare slug or a house URL like
+ * `https://example.com/nha/nguyen-van-an/abc1234567` or
  * `https://example.com/nha/abc1234567`.
  */
 export function extractHouseSlug(input: string): string | null {
@@ -134,9 +136,16 @@ export function extractHouseSlug(input: string): string | null {
     return trimmed;
   }
 
-  const match = trimmed.match(/\/nha\/([A-Za-z0-9_-]{6,24})(?:[/?#]|$)/);
-  if (match && match[1]) {
-    return match[1];
+  const nestedMatch = trimmed.match(
+    /\/nha\/[^/?#]+\/([A-Za-z0-9_-]{6,24})(?:[/?#]|$)/
+  );
+  if (nestedMatch && nestedMatch[1]) {
+    return nestedMatch[1];
+  }
+
+  const legacyMatch = trimmed.match(/\/nha\/([A-Za-z0-9_-]{6,24})(?:[/?#]|$)/);
+  if (legacyMatch && legacyMatch[1]) {
+    return legacyMatch[1];
   }
 
   return null;
@@ -184,8 +193,9 @@ export function buildOwnerCodeBackupText(params: {
   houseTitle: string;
   ownerCode: string;
   origin: string;
+  ownerName?: string;
 }): string {
-  const url = `${params.origin}/nha/${params.slug}`;
+  const url = getHouseUrl(params.origin, params.slug, params.ownerName);
   return [
     '=== NHÀ TẾT SUM VẦY — MÃ QUẢN LÝ CHỦ NHÀ ===',
     '',
@@ -195,7 +205,7 @@ export function buildOwnerCodeBackupText(params: {
     `Mã bí mật chủ nhà: ${params.ownerCode}`,
     '',
     'Lưu ý quan trọng:',
-    '- Chỉ mình bạn biết mã này. Hệ thống chỉ lưu bản băm bảo mật và KHÔNG thể hiển thị lại mã.',
+    '- Chỉ mình bạn biết mã này. Trong trường hợp làm mất, hãy liên hệ mình qua mail langtrongdat2008@gmail.com để được hỗ trợ.',
     '- Dùng mã này để đăng nhập lại trên thiết bị khác, đọc lời chúc riêng tư hoặc đổi cài đặt phòng.',
     '',
     'Chúc bạn và gia đình một năm mới An Khang Thịnh Vượng!',
@@ -207,6 +217,7 @@ export function downloadOwnerCodeBackup(params: {
   houseTitle: string;
   ownerCode: string;
   origin: string;
+  ownerName?: string;
 }): void {
   const content = buildOwnerCodeBackupText(params);
 
