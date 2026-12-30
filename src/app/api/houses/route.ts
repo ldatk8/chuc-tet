@@ -4,7 +4,7 @@ import { auth, isGoogleAuthConfigured } from '@/lib/auth';
 import { DEFAULT_GIAO_THUA_DATE, MAX_HOUSE_TITLE_LENGTH } from '@/lib/constants';
 import { serializeHouseForViewer } from '@/lib/dal';
 import { connectDB } from '@/lib/db';
-import { getCachedHouseSnapshot, invalidateNeighborhoodCache } from '@/lib/house-cache';
+import { getCachedHouseMetadata, getCachedHouseSnapshot, invalidateNeighborhoodCache } from '@/lib/house-cache';
 import { enforceRateLimit } from '@/lib/rate-limit';
 import {
   computeOwnerCodeLookup,
@@ -175,7 +175,7 @@ export async function POST(req: Request): Promise<NextResponse> {
     const createdSlug = createdHouse.slug;
     after(async () => {
       try {
-        await getCachedHouseSnapshot(createdSlug);
+        await Promise.all([getCachedHouseSnapshot(createdSlug), getCachedHouseMetadata(createdSlug)]);
       } catch {
         // Best-effort cache warm after house creation.
       }

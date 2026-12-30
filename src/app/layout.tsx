@@ -1,6 +1,13 @@
 import type { Metadata, Viewport } from 'next';
 import { Be_Vietnam_Pro, Playfair_Display } from 'next/font/google';
 import { TetMusicProvider } from '@/components/audio/TetMusicProvider';
+import {
+  buildAbsoluteUrl,
+  buildOpenGraphImage,
+  DEFAULT_SOCIAL_DESCRIPTION,
+  resolveSiteOrigin,
+  SITE_NAME,
+} from '@/lib/site-metadata';
 import { getPublicAudioTracks } from '@/lib/tet-audio-files';
 import './globals.css';
 
@@ -18,59 +25,27 @@ const playfairDisplay = Playfair_Display({
   display: 'swap',
 });
 
-function normalizeMetadataOrigin(raw: string): string {
-  const trimmed = raw.trim();
-  if (/^https?:\/\//i.test(trimmed)) {
-    return trimmed;
-  }
-  return `https://${trimmed}`;
-}
-
-function resolveMetadataBase(): URL {
-  const candidates = [
-    process.env.NEXT_PUBLIC_APP_URL,
-    process.env.VERCEL_PROJECT_PRODUCTION_URL,
-    process.env.VERCEL_URL,
-    'http://localhost:3000',
-  ];
-
-  for (const raw of candidates) {
-    if (!raw?.trim()) continue;
-    try {
-      return new URL(normalizeMetadataOrigin(raw));
-    } catch {
-      continue;
-    }
-  }
-
-  return new URL('http://localhost:3000');
-}
+const HOME_TITLE = 'Nhà Tết Sum Vầy — Vào chúc Tết ngay';
+const homeOgImage = buildOpenGraphImage(SITE_NAME);
 
 export const metadata: Metadata = {
-  metadataBase: resolveMetadataBase(),
-  title: 'Nhà Tết Sum Vầy — Vào chúc Tết ngay',
-  description: 'Vào chúc Tết ngay',
+  metadataBase: resolveSiteOrigin(),
+  title: HOME_TITLE,
+  description: DEFAULT_SOCIAL_DESCRIPTION,
   openGraph: {
-    title: 'Nhà Tết Sum Vầy — Vào chúc Tết ngay',
-    description: 'Vào chúc Tết ngay',
-    siteName: 'Nhà Tết Sum Vầy',
+    title: HOME_TITLE,
+    description: DEFAULT_SOCIAL_DESCRIPTION,
+    url: buildAbsoluteUrl('/'),
+    siteName: SITE_NAME,
     locale: 'vi_VN',
     type: 'website',
-    images: [
-      {
-        url: '/preview-room-v2.jpg',
-        width: 1344,
-        height: 756,
-        alt: 'Nhà Tết Sum Vầy',
-        type: 'image/jpeg',
-      },
-    ],
+    images: [homeOgImage],
   },
   twitter: {
     card: 'summary_large_image',
-    title: 'Nhà Tết Sum Vầy — Vào chúc Tết ngay',
-    description: 'Vào chúc Tết ngay',
-    images: ['/preview-room-v2.jpg'],
+    title: HOME_TITLE,
+    description: DEFAULT_SOCIAL_DESCRIPTION,
+    images: [homeOgImage.url],
   },
 };
 

@@ -5,11 +5,38 @@ import { CuteTetLoader } from '@/components/ui/CuteTetLoader';
 import { getCachedNeighborhoodHouses } from '@/lib/house-cache';
 import type { NeighborhoodHouseDTO } from '@/lib/neighborhood';
 import { getOwnerSessionFromCookie } from '@/lib/security';
+import {
+  buildAbsoluteUrl,
+  buildOpenGraphImage,
+  SITE_NAME,
+} from '@/lib/site-metadata';
+
+const KHU_PHO_TITLE = 'Khu Phố Tết 3D — Nhà Tết Sum Vầy';
+const KHU_PHO_DESCRIPTION =
+  'Dạo bước giữa khu phố Tết lát gạch đỏ ấm áp với quảng trường chợ Tết, nồi bánh chưng đỏ lửa, đình làng và 6 cấp nâng cấp nhà cổ theo từng lời chúc xuân.';
+const khuPhoOgImage = buildOpenGraphImage(KHU_PHO_TITLE);
 
 export const metadata: Metadata = {
-  title: 'Khu Phố Tết 3D — Nhà Tết Sum Vầy',
-  description:
-    'Dạo bước giữa khu phố Tết lát gạch đỏ ấm áp với quảng trường chợ Tết, nồi bánh chưng đỏ lửa, đình làng và 6 cấp nâng cấp nhà cổ theo từng lời chúc xuân.',
+  title: KHU_PHO_TITLE,
+  description: KHU_PHO_DESCRIPTION,
+  alternates: {
+    canonical: buildAbsoluteUrl('/khu-pho'),
+  },
+  openGraph: {
+    title: KHU_PHO_TITLE,
+    description: KHU_PHO_DESCRIPTION,
+    url: buildAbsoluteUrl('/khu-pho'),
+    siteName: SITE_NAME,
+    locale: 'vi_VN',
+    type: 'website',
+    images: [khuPhoOgImage],
+  },
+  twitter: {
+    card: 'summary_large_image',
+    title: KHU_PHO_TITLE,
+    description: KHU_PHO_DESCRIPTION,
+    images: [khuPhoOgImage.url],
+  },
 };
 
 function NeighborhoodLoadingSkeleton() {

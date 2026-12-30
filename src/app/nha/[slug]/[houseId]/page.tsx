@@ -7,10 +7,14 @@ import { CuteTetLoader } from '@/components/ui/CuteTetLoader';
 import { checkIsHouseOwnerWithCookie, isGoogleAuthConfigured } from '@/lib/auth';
 import { serializeHouseForViewer, serializeWishForViewer } from '@/lib/dal';
 import { resolveEffectiveUnlockAt } from '@/lib/giao-thua';
-import { getCachedHouseSnapshot } from '@/lib/house-cache';
-import { getHousePath, HOUSE_SLUG_REGEX } from '@/lib/house-url';
+import {
+  getCachedHouseMetadata,
+  getCachedHouseSnapshot,
+} from '@/lib/house-cache';
+import { HOUSE_SLUG_REGEX } from '@/lib/house-url';
 import { computeTotalPages } from '@/lib/room-slots';
 import { getOwnerSessionFromCookie } from '@/lib/security';
+import { buildHouseMetadata, withMetadataTimeout } from '@/lib/site-metadata';
 
 interface HouseRouteParams {
   slug: string;
@@ -22,86 +26,19 @@ export async function generateMetadata({
 }: {
   params: Promise<HouseRouteParams>;
 }): Promise<Metadata> {
-  const { houseId } = await params;
-
-  const fallbackText = 'Vào chúc Tết ngay';
-  const previewImages = [
-    {
-      url: '/preview-room-v2.jpg',
-      width: 1344,
-      height: 756,
-      alt: fallbackText,
-      type: 'image/jpeg',
-    },
-  ];
+  const { slug, houseId } = await params;
 
   if (!HOUSE_SLUG_REGEX.test(houseId)) {
-    return {
-      title: fallbackText,
-      description: fallbackText,
-      openGraph: {
-        title: fallbackText,
-        description: fallbackText,
-        siteName: 'Nhà Tết Sum Vầy',
-        locale: 'vi_VN',
-        type: 'website',
-        images: previewImages,
-      },
-      twitter: {
-        card: 'summary_large_image',
-        title: fallbackText,
-        description: fallbackText,
-        images: ['/preview-room-v2.jpg'],
-      },
-    };
+    return buildHouseMetadata({});
   }
 
-  let ownerName: string | null = null;
+  const houseMeta = await withMetadataTimeout(getCachedHouseMetadata(houseId), 2500);
 
-  try {
-    const snapshot = await getCachedHouseSnapshot(houseId);
-    if (snapshot?.house?.ownerName) {
-      ownerName = snapshot.house.ownerName.trim();
-    }
-  } catch {
-    // Safe fallback if DB is temporarily unreachable.
-  }
-
-  const canonicalPath = getHousePath(houseId, ownerName);
-  const socialText = ownerName
-    ? `Vào chúc Tết cho ${ownerName} ngay`
-    : fallbackText;
-
-  return {
-    title: socialText,
-    description: socialText,
-    alternates: {
-      canonical: canonicalPath,
-    },
-    openGraph: {
-      title: socialText,
-      description: socialText,
-      url: canonicalPath,
-      siteName: 'Nhà Tết Sum Vầy',
-      locale: 'vi_VN',
-      type: 'website',
-      images: [
-        {
-          url: '/preview-room-v2.jpg',
-          width: 1344,
-          height: 756,
-          alt: socialText,
-          type: 'image/jpeg',
-        },
-      ],
-    },
-    twitter: {
-      card: 'summary_large_image',
-      title: socialText,
-      description: socialText,
-      images: ['/preview-room-v2.jpg'],
-    },
-  };
+  return buildHouseMetadata({
+    houseId,
+    requestedSlug: slug,
+    ownerName: houseMeta?.ownerName ?? null,
+  });
 }
 
 function HousePageSkeleton() {

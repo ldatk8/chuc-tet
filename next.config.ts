@@ -17,8 +17,11 @@ const nextConfig: NextConfig = {
   /* config options here */
   allowedDevOrigins: ["192.168.1.12"],
   cacheComponents: true,
-  htmlLimitedBots:
-    /[\w-]-Google|Google-[\w-]|Chrome-Lighthouse|Slurp|DuckDuckBot|baiduspider|yandex|sogou|bitlybot|tumblr|vkShare|quora link preview|redditbot|ia_archiver|Bingbot|BingPreview|applebot|facebookexternalhit|facebookcatalog|Facebot|meta-externalagent|meta-externalfetcher|Twitterbot|LinkedInBot|Slackbot|Discordbot|WhatsApp|SkypeUriPreview|Yeti|googleweblight|TelegramBot|Zalo/i,
+  // Always render Open Graph metadata in the initial <head> so client-side
+  // E2EE link previewers (e.g. Messenger mobile/web E2EE) and social scrapers
+  // receive OG tags regardless of User-Agent. Static routes ('/', '/khu-pho')
+  // still hit CDN cache on Vercel.
+  htmlLimitedBots: /.*/,
   partialPrefetching: true,
   images: {
     qualities: [75, 90, 95],

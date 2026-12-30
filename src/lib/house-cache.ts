@@ -169,3 +169,36 @@ export async function getCachedNeighborhoodHouses(): Promise<
 export function invalidateNeighborhoodCache(): void {
   revalidateTag(NEIGHBORHOOD_CACHE_TAG, 'max');
 }
+export interface CachedHouseMetadata {
+  slug: string;
+  ownerName: string;
+  title: string;
+}
+
+/**
+ * Lightweight cached metadata projection for Open Graph / social link previews.
+ * Avoids loading wishes and stays warm longer so crawlers and E2EE previewers
+ * resolve `<head>` tags quickly without timing out.
+ */
+export async function getCachedHouseMetadata(
+  slug: string
+): Promise<CachedHouseMetadata | null> {
+  'use cache';
+  cacheTag(getHouseCacheTag(slug));
+  cacheLife({ stale: 60, revalidate: 300, expire: 3600 });
+
+  await connectDB();
+
+  const house = await House.findOne({ slug })
+    .select({ _id: 0, slug: 1, ownerName: 1, title: 1 })
+    .lean();
+  if (!house) {
+    return null;
+  }
+
+  return {
+    slug: house.slug,
+    ownerName: house.ownerName,
+    title: house.title,
+  };
+}
