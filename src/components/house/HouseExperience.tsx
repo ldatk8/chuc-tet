@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import dynamic from 'next/dynamic';
+import Image from 'next/image';
 import Link from 'next/link';
 import {
   Camera,
@@ -520,9 +521,13 @@ export function HouseExperience({
             href="/"
             className="tet-glass inline-flex items-center gap-1.5 rounded-full px-3 py-2 text-xs font-semibold text-[#ffd98a] transition hover:border-[#f5c16c]/55 sm:px-3.5 sm:text-sm"
           >
-            <span aria-hidden="true" className="text-base leading-none">
-              🏮
-            </span>
+            <Image
+              src="/logo.jpg"
+              alt=""
+              width={20}
+              height={20}
+              className="h-5 w-5 shrink-0 rounded-full object-cover ring-1 ring-[#f5c16c]/50"
+            />
             <span className="hidden sm:inline">Trang chủ</span>
           </Link>
 

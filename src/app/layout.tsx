@@ -32,6 +32,10 @@ export const metadata: Metadata = {
   metadataBase: resolveSiteOrigin(),
   title: HOME_TITLE,
   description: DEFAULT_SOCIAL_DESCRIPTION,
+  icons: {
+    icon: [{ url: '/logo.jpg', type: 'image/jpeg' }],
+    apple: [{ url: '/logo.jpg', type: 'image/jpeg' }],
+  },
   openGraph: {
     title: HOME_TITLE,
     description: DEFAULT_SOCIAL_DESCRIPTION,

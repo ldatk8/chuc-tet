@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import dynamic from 'next/dynamic';
+import Image from 'next/image';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import {
@@ -306,8 +307,15 @@ export function LandingExperience({
       {/* Top minimal brand bar */}
       <header className="relative z-30 mx-auto flex max-w-7xl items-center justify-between px-4 pt-5 pb-3 sm:px-6 lg:px-8">
         <div className="flex min-w-0 items-center gap-2.5">
-          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl border border-[#f5c16c]/55 bg-[#d62828]/35 text-xl shadow-[0_0_24px_rgba(214,40,40,0.3)]">
-            🏮
+          <div className="relative h-10 w-10 shrink-0 overflow-hidden rounded-2xl border border-[#f5c16c]/55 bg-[#3b1218] shadow-[0_0_24px_rgba(214,40,40,0.3)]">
+            <Image
+              src="/logo.jpg"
+              alt="Logo Nhà Tết Sum Vầy"
+              width={40}
+              height={40}
+              priority
+              className="h-full w-full object-cover"
+            />
           </div>
           <div className="min-w-0">
             <p className="whitespace-nowrap font-serif text-lg font-bold leading-none text-[#ffd98a]">
