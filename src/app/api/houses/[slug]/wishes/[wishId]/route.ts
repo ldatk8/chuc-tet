@@ -90,7 +90,7 @@ export async function DELETE(
     const decremented = await House.findOneAndUpdate(
       { _id: house._id, wishCount: mongoose.trusted({ $gt: 0 }) },
       { $inc: { wishCount: -1 } },
-      { new: true }
+      { returnDocument: 'after' }
     ).lean();
 
     const wishCount = decremented ? decremented.wishCount : 0;

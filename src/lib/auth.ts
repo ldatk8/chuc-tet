@@ -1,3 +1,4 @@
+import { unstable_rethrow } from 'next/navigation';
 import NextAuth, { type NextAuthConfig } from 'next-auth';
 import Google from 'next-auth/providers/google';
 import { getOwnerSessionFromCookie, type OwnerCookieSession } from '@/lib/security';
@@ -74,7 +75,8 @@ export async function checkIsHouseOwnerWithCookie(
   try {
     const session = await auth();
     return Boolean(session?.user?.id && session.user.id === house.ownerGoogleSub);
-  } catch {
+  } catch (error) {
+    unstable_rethrow(error);
     return false;
   }
 }

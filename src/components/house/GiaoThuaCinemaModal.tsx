@@ -24,9 +24,8 @@ import type { RoomSnapshotResult } from '@/components/room3d/types';
 import { computeAutoPlayReadMs, preloadGiaoThuaAssets } from '@/lib/giao-thua';
 import { getHousePath, getHouseUrl } from '@/lib/house-url';
 import {
-  playCountdownTick,
   playEnvelopeUnseal,
-  playMidnightGong,
+  setGiaoThuaSfxMuted,
   unlockGiaoThuaSfx,
 } from '@/lib/giao-thua-sfx';
 import {
@@ -45,6 +44,7 @@ import {
   type GiaoThuaFireworksHandle,
 } from './GiaoThuaFireworksCanvas';
 import { ImageExportDialog } from './ImageExportDialog';
+import { MidnightCodeFireworksIntro } from './MidnightCodeFireworksIntro';
 import { TetGreetingCard } from './TetGreetingCard';
 
 export type CinemaMode = 'live' | 'demo';
@@ -67,8 +67,7 @@ interface GiaoThuaCinemaModalProps {
 
 type CinemaPhase = 'countdown' | 'celebration' | 'wishes' | 'outro';
 
-const DEMO_COUNTDOWN_SECONDS = 3;
-const CELEBRATION_DURATION_MS = 3400;
+
 
 function subscribeNoop(): () => void {
   return () => {};
@@ -104,15 +103,8 @@ function GiaoThuaCinemaSession({
   const { isPlaying: musicIsPlaying } = useTetMusic();
 
   const [phase, setPhase] = useState<CinemaPhase>(initialPhase);
-  const [countdownNum, setCountdownNum] = useState<number>(() => {
-    if (liveTargetUnlockMs && liveTargetUnlockMs > Date.now()) {
-      return Math.max(
-        1,
-        Math.min(15, Math.ceil((liveTargetUnlockMs - Date.now()) / 1000))
-      );
-    }
-    return DEMO_COUNTDOWN_SECONDS;
-  });
+  const [introRunKey, setIntroRunKey] = useState(0);
+  const [waitingForUnlockSync, setWaitingForUnlockSync] = useState(false);
 
   const [currentIndex, setCurrentIndex] = useState(0);
   const [openedIds, setOpenedIds] = useState<ReadonlySet<string>>(() => new Set());
@@ -156,13 +148,24 @@ function GiaoThuaCinemaSession({
   }, [house.slug, house.ownerName]);
 
   useEffect(() => {
-    unlockGiaoThuaSfx();
+    setGiaoThuaSfxMuted(!soundEnabled);
+    if (soundEnabled) {
+      void unlockGiaoThuaSfx();
+    }
+  }, [soundEnabled]);
+
+  useEffect(() => {
+    return () => {
+      // Silence lingering firework tails cleanly when closing the modal
+      setGiaoThuaSfxMuted(true);
+    };
   }, []);
 
   useEffect(() => {
     const dialog = dialogRef.current;
     if (dialog && !dialog.open) {
       dialog.showModal();
+      dialog.focus({ preventScroll: true });
     }
     return () => {
       if (dialog?.open) {
@@ -175,94 +178,37 @@ function GiaoThuaCinemaSession({
     preloadGiaoThuaAssets(wishes.map((w) => w.cardTemplate));
   }, [wishes]);
 
-  const enterCelebration = useCallback(() => {
-    setPhase('celebration');
-    if (soundEnabled) {
-      playMidnightGong();
+  const handleIntroComplete = useCallback(() => {
+    if (safeWishes.length > 0) {
+      setWaitingForUnlockSync(false);
+      setPhase('wishes');
+    } else if (!isSyncingUnlockedData) {
+      setWaitingForUnlockSync(false);
+      setPhase('outro');
+    } else {
+      setWaitingForUnlockSync(true);
     }
-    window.setTimeout(() => fireworksRef.current?.triggerBurst(0.28, 0.28, true), 60);
-    window.setTimeout(() => fireworksRef.current?.triggerBurst(0.72, 0.24, true), 340);
-    window.setTimeout(() => fireworksRef.current?.triggerBurst(0.5, 0.34, true), 680);
-  }, [soundEnabled]);
+  }, [safeWishes.length, isSyncingUnlockedData]);
 
   useEffect(() => {
-    if (phase !== 'countdown') {
+    if (!waitingForUnlockSync) {
       return;
     }
-
-    if (liveTargetUnlockMs && liveTargetUnlockMs > Date.now()) {
-      let lastSpoken = -1;
-      const tick = () => {
-        const remainingMs = liveTargetUnlockMs - Date.now();
-        if (remainingMs <= 0) {
-          enterCelebration();
-          return;
-        }
-        const secs = Math.ceil(remainingMs / 1000);
-        setCountdownNum(secs);
-        if (secs !== lastSpoken && secs <= 10) {
-          lastSpoken = secs;
-          if (soundEnabled) {
-            playCountdownTick(secs);
-          }
-          if (secs <= 3) {
-            fireworksRef.current?.triggerBurst(
-              0.25 + Math.random() * 0.5,
-              0.22 + Math.random() * 0.18,
-              false
-            );
-          }
-        }
-      };
-
-      const startTimer = window.setTimeout(tick, 0);
-      const id = window.setInterval(tick, 180);
-      return () => {
-        window.clearTimeout(startTimer);
-        window.clearInterval(id);
-      };
-    }
-
-    if (soundEnabled) {
-      playCountdownTick(countdownNum);
-    }
-
-    const timer = window.setTimeout(() => {
-      if (countdownNum <= 1) {
-        enterCelebration();
-      } else {
-        setCountdownNum((n) => n - 1);
-      }
-    }, 880);
-
-    return () => window.clearTimeout(timer);
-  }, [phase, countdownNum, liveTargetUnlockMs, soundEnabled, enterCelebration]);
-
-  const celebrationStartedAtRef = useRef<number>(0);
-
-  useEffect(() => {
-    if (phase !== 'celebration') {
-      celebrationStartedAtRef.current = 0;
-      return;
-    }
-
-    if (celebrationStartedAtRef.current === 0) {
-      celebrationStartedAtRef.current = Date.now();
-    }
-
-    const elapsed = Date.now() - celebrationStartedAtRef.current;
-    const waitMs = Math.max(250, CELEBRATION_DURATION_MS - elapsed);
-
-    const timer = window.setTimeout(() => {
-      if (safeWishes.length > 0) {
+    if (safeWishes.length > 0) {
+      const id = window.setTimeout(() => {
+        setWaitingForUnlockSync(false);
         setPhase('wishes');
-      } else if (!isSyncingUnlockedData) {
+      }, 0);
+      return () => window.clearTimeout(id);
+    }
+    if (!isSyncingUnlockedData) {
+      const id = window.setTimeout(() => {
+        setWaitingForUnlockSync(false);
         setPhase('outro');
-      }
-    }, waitMs);
-
-    return () => window.clearTimeout(timer);
-  }, [phase, safeWishes.length, isSyncingUnlockedData]);
+      }, 0);
+      return () => window.clearTimeout(id);
+    }
+  }, [waitingForUnlockSync, safeWishes.length, isSyncingUnlockedData]);
   const handleUnsealCurrent = useCallback(() => {
     if (!currentWish) return;
     unlockGiaoThuaSfx();
@@ -489,12 +435,8 @@ function GiaoThuaCinemaSession({
     }
   }
 
-  const fireworksIntensity: FireworksIntensity =
-    phase === 'celebration'
-      ? 'celebration'
-      : phase === 'countdown'
-        ? 'countdown'
-        : 'ambient';
+  const isIntroPhase = phase === 'countdown' || phase === 'celebration';
+  const fireworksIntensity: FireworksIntensity = 'ambient';
 
   const firstPlacement = currentWish?.placements[0];
   const itemMeta = firstPlacement ? TET_ITEM_MAP[firstPlacement.itemType] : null;
@@ -509,40 +451,18 @@ function GiaoThuaCinemaSession({
     <>
       <dialog
         ref={dialogRef}
+        tabIndex={-1}
         aria-label="Trình chiếu lời chúc Đêm Giao Thừa"
         onCancel={(event) => {
           event.preventDefault();
           onClose();
         }}
-        className="fixed inset-0 m-0 flex h-dvh w-screen max-h-none max-w-none flex-col overflow-hidden border-0 bg-[#14080e] p-0 text-[#fdf4e7] backdrop:bg-[#0c0408]"
+        className={`fixed inset-0 m-0 flex h-dvh w-screen max-h-none max-w-none flex-col overflow-hidden border-0 p-0 text-[#fdf4e7] ${
+          isIntroPhase
+            ? 'bg-[#02050d] backdrop:bg-[#02050d]'
+            : 'bg-[#14080e] backdrop:bg-[#0c0408]'
+        }`}
       >
-        {/* Hybrid 3D Room Snapshot Backdrop */}
-        <div className="pointer-events-none absolute inset-0 overflow-hidden">
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img
-            src={backdropSrc}
-            alt=""
-            aria-hidden="true"
-            className={`h-full w-full object-cover transition-all duration-700 ${
-              phase === 'countdown' || phase === 'celebration'
-                ? 'scale-105 opacity-45 blur-[2px]'
-                : 'scale-110 opacity-22 blur-[10px]'
-            }`}
-          />
-          <div
-            aria-hidden="true"
-            className="absolute inset-0 bg-[radial-gradient(ellipse_75%_55%_at_50%_18%,rgba(245,193,108,0.16),transparent_65%),linear-gradient(180deg,rgba(18,7,13,0.72)_0%,rgba(20,8,14,0.86)_52%,rgba(14,5,10,0.95)_100%)]"
-          />
-        </div>
-
-        {/* 60fps Fireworks & Blossom Petals Canvas */}
-        <GiaoThuaFireworksCanvas
-          ref={fireworksRef}
-          theme={house.theme}
-          intensity={fireworksIntensity}
-          soundEnabled={soundEnabled}
-        />
-
         {/* Hidden high-resolution QRCodeCanvas for Poster synthesis */}
         <div className="pointer-events-none fixed -left-[9999px] top-0 opacity-0" aria-hidden="true">
           <QRCodeCanvas
@@ -554,6 +474,49 @@ function GiaoThuaCinemaSession({
             fgColor="#6b0f16"
           />
         </div>
+
+        {isIntroPhase ? (
+          <MidnightCodeFireworksIntro
+            key={introRunKey}
+            authorName="Lăng Đạt"
+            year={2027}
+            startTimeSec={phase === 'celebration' ? 3.0 : 0}
+            liveTargetUnlockMs={phase === 'countdown' ? liveTargetUnlockMs : null}
+            isDemo={mode === 'demo'}
+            musicIsPlaying={musicIsPlaying}
+            soundEnabled={soundEnabled}
+            onToggleSound={() => {
+              void unlockGiaoThuaSfx();
+              setSoundEnabled((prev) => !prev);
+            }}
+            continueLabel={safeWishes.length > 0 ? 'Mở thiệp' : 'Tiếp tục'}
+            onComplete={handleIntroComplete}
+            onClose={onClose}
+          />
+        ) : (
+          <>
+        {/* Hybrid 3D Room Snapshot Backdrop */}
+        <div className="pointer-events-none absolute inset-0 overflow-hidden">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img
+            src={backdropSrc}
+            alt=""
+            aria-hidden="true"
+            className="h-full w-full scale-110 object-cover opacity-22 blur-[10px] transition-all duration-700"
+          />
+          <div
+            aria-hidden="true"
+            className="absolute inset-0 bg-[radial-gradient(ellipse_75%_55%_at_50%_18%,rgba(245,193,108,0.16),transparent_65%),linear-gradient(180deg,rgba(18,7,13,0.72)_0%,rgba(20,8,14,0.86)_52%,rgba(14,5,10,0.95)_100%)]"
+          />
+        </div>
+
+        {/* 60fps Fireworks & Blossom Petals Canvas (mounted only in wishes/outro) */}
+        <GiaoThuaFireworksCanvas
+          ref={fireworksRef}
+          theme={house.theme}
+          intensity={fireworksIntensity}
+          soundEnabled={soundEnabled}
+        />
 
         {/* TOP BAR (Ultra-compact so 9:16 card/poster gets maximum screen height) */}
         <header className="relative z-20 flex flex-col gap-1.5 px-3 pt-[max(0.45rem,env(safe-area-inset-top))] sm:px-5 sm:pt-2.5">
@@ -676,92 +639,6 @@ function GiaoThuaCinemaSession({
 
         {/* MAIN STAGE */}
         <main className="relative z-10 flex min-h-0 flex-1 flex-col items-center justify-center px-2.5 sm:px-4">
-          {phase === 'countdown' && (
-            <div className="flex flex-col items-center text-center">
-              <p className="mb-4 font-serif text-base font-semibold text-[#ffd98a] sm:text-lg">
-                Đếm ngược khoảnh khắc Giao thừa
-              </p>
-
-              <div className="relative flex h-44 w-44 items-center justify-center sm:h-52 sm:w-52">
-                <div
-                  aria-hidden="true"
-                  className="absolute inset-0 rounded-full border-2 border-[#f5c16c]/55 bg-[#260d17]/65 shadow-[0_0_70px_rgba(245,193,108,0.28)] backdrop-blur-md"
-                />
-                <div
-                  aria-hidden="true"
-                  className="absolute inset-3 rounded-full border border-[#ffd98a]/30"
-                />
-                <span
-                  key={countdownNum}
-                  className="giao-thua-countdown-pop relative font-serif text-7xl font-bold text-[#fff6e5] drop-shadow-[0_6px_26px_rgba(245,193,108,0.55)] sm:text-8xl"
-                >
-                  {countdownNum}
-                </span>
-              </div>
-
-              <p className="mt-6 max-w-xs text-sm text-[#e9d4d9]">
-                Xuân Đinh Mùi 2027 đang gõ cửa gian nhà của{' '}
-                <strong className="text-[#ffd98a]">{house.ownerName}</strong>
-              </p>
-
-              {!liveTargetUnlockMs && (
-                <button
-                  type="button"
-                  onClick={enterCelebration}
-                  className="mt-6 h-9 cursor-pointer rounded-full border border-[#f5c16c]/35 bg-[#260e18]/75 px-4 text-xs font-semibold text-[#ffe3a3] backdrop-blur-md transition hover:border-[#f5c16c]/70"
-                >
-                  Bỏ qua đếm ngược
-                </button>
-              )}
-            </div>
-          )}
-
-          {phase === 'celebration' && (
-            <div
-              onClick={() => {
-                if (safeWishes.length > 0) {
-                  setPhase('wishes');
-                }
-              }}
-              className="giao-thua-banner-rise flex cursor-pointer flex-col items-center px-4 text-center"
-            >
-              <span className="mb-3 text-4xl sm:text-5xl" aria-hidden="true">
-                🎆
-              </span>
-              <h1 className="font-serif text-3xl font-bold tracking-tight text-[#ffd98a] drop-shadow-[0_6px_30px_rgba(245,193,108,0.5)] sm:text-5xl">
-                Chúc Mừng Năm Mới
-              </h1>
-              <p className="mt-2 font-serif text-xl font-semibold italic text-[#fff6e5] sm:text-2xl">
-                Xuân Đinh Mùi 2027
-              </p>
-              <div
-                aria-hidden="true"
-                className="my-4 h-px w-28 bg-gradient-to-r from-transparent via-[#f5c16c] to-transparent"
-              />
-              <p className="max-w-sm text-sm leading-relaxed text-[#f1dce0]">
-                {safeWishes.length > 0
-                  ? `${safeWishes.length} tấm thiệp chúc Tết đã sẵn sàng khai mở dành riêng cho ${house.ownerName}.`
-                  : isSyncingUnlockedData
-                    ? 'Đang mở niêm phong các lời chúc Giao thừa...'
-                    : `Chúc ${house.ownerName} một năm mới bình an & vạn sự như ý!`}
-              </p>
-
-              {safeWishes.length > 0 && (
-                <button
-                  type="button"
-                  onClick={(event) => {
-                    event.stopPropagation();
-                    setPhase('wishes');
-                  }}
-                  className="tet-btn-primary mt-6 inline-flex h-10 cursor-pointer items-center gap-2 rounded-full px-6 text-xs font-bold sm:text-sm"
-                >
-                  <Sparkles className="h-4 w-4 text-[#ffd98a]" />
-                  <span>Bắt đầu bóc thiệp</span>
-                </button>
-              )}
-            </div>
-          )}
-
           {phase === 'wishes' && currentWish && (
             <div
               onTouchStart={handleTouchStart}
@@ -1015,7 +892,20 @@ function GiaoThuaCinemaSession({
                 </button>
               </div>
 
-              <div className="flex items-center justify-center gap-4 text-[11px] text-[#d8bfc4]">
+              <div className="flex flex-wrap items-center justify-center gap-x-3 gap-y-1 text-[11px] text-[#d8bfc4]">
+                <button
+                  type="button"
+                  onClick={() => {
+                    void unlockGiaoThuaSfx();
+                    setIntroRunKey((k) => k + 1);
+                    setPhase('countdown');
+                  }}
+                  className="inline-flex h-7 cursor-pointer items-center gap-1 px-1.5 font-medium text-[#7dd3fc] transition hover:text-white"
+                >
+                  <Sparkles className="h-3 w-3" />
+                  <span>Xem lại pháo hoa</span>
+                </button>
+
                 {safeWishes.length > 0 && (
                   <button
                     type="button"
@@ -1040,6 +930,8 @@ function GiaoThuaCinemaSession({
               </div>
             </div>
           </footer>
+        )}
+          </>
         )}
       </dialog>
 

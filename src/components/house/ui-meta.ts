@@ -199,7 +199,9 @@ export function buildOwnerCodeBackupText(params: {
   return [
     '=== NHÀ TẾT SUM VẦY — MÃ QUẢN LÝ CHỦ NHÀ ===',
     '',
-    `Tên gian phòng: ${params.houseTitle}`,
+    params.ownerName?.trim()
+      ? `Gia chủ: ${params.ownerName.trim()}`
+      : `Nhà Tết: ${params.houseTitle}`,
     `Link chia sẻ phòng: ${url}`,
     `Mã nhà (slug): ${params.slug}`,
     `Mã bí mật chủ nhà: ${params.ownerCode}`,

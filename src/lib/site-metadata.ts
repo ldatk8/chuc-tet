@@ -101,10 +101,36 @@ export function buildHouseMetadata(options: {
   };
 }
 
+function isNextInternalControlFlowError(error: unknown): boolean {
+  if (!error || typeof error !== 'object') {
+    return false;
+  }
+  const digest = (error as { digest?: unknown }).digest;
+  if (typeof digest === 'string') {
+    if (
+      digest === 'HANGING_PROMISE_REJECTION' ||
+      digest === 'NEXT_PRERENDER_INTERRUPTED' ||
+      digest === 'DYNAMIC_SERVER_USAGE' ||
+      digest === 'BAILOUT_TO_CLIENT_SIDE_RENDERING' ||
+      digest.startsWith('NEXT_REDIRECT;') ||
+      digest.startsWith('NEXT_HTTP_ERROR_FALLBACK;')
+    ) {
+      return true;
+    }
+  }
+  if ('cause' in error && (error as { cause?: unknown }).cause !== error) {
+    return isNextInternalControlFlowError((error as { cause?: unknown }).cause);
+  }
+  return false;
+}
+
 export async function withMetadataTimeout<T>(
   promise: Promise<T>,
   timeoutMs = 2500
 ): Promise<T | null> {
+  // Prevent late unhandledRejection if timeout resolves first and promise rejects later.
+  promise.catch(() => {});
+
   let timer: ReturnType<typeof setTimeout> | undefined;
   try {
     return await Promise.race<T | null>([
@@ -113,7 +139,10 @@ export async function withMetadataTimeout<T>(
         timer = setTimeout(() => resolve(null), timeoutMs);
       }),
     ]);
-  } catch {
+  } catch (error) {
+    if (isNextInternalControlFlowError(error)) {
+      throw error;
+    }
     return null;
   } finally {
     if (timer !== undefined) {

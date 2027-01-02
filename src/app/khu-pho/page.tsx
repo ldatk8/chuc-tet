@@ -1,5 +1,6 @@
 import { Suspense } from 'react';
 import type { Metadata } from 'next';
+import { unstable_rethrow } from 'next/navigation';
 import { NeighborhoodExperience } from '@/components/neighborhood/NeighborhoodExperience';
 import { CuteTetLoader } from '@/components/ui/CuteTetLoader';
 import { getCachedNeighborhoodHouses } from '@/lib/house-cache';
@@ -62,6 +63,7 @@ async function NeighborhoodLoader() {
     rawHouses = houses;
     ownedSlugs = new Set(ownerSession.slugs);
   } catch (error) {
+    unstable_rethrow(error);
     console.error('[/khu-pho NeighborhoodLoader]', error);
   }
 

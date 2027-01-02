@@ -63,7 +63,7 @@ async function incrementOrResetWindow(
   const incremented = await RateLimit.findOneAndUpdate(
     { key, expiresAt: mongoose.trusted({ $gt: now }) },
     { $inc: { count: 1 } },
-    { new: true }
+    { returnDocument: 'after' }
   ).lean();
 
   if (incremented) {
@@ -83,7 +83,7 @@ async function incrementOrResetWindow(
       ],
     },
     { $set: { count: 1, expiresAt: nextExpiresAt } },
-    { upsert: true, new: true }
+    { upsert: true, returnDocument: 'after' }
   ).lean();
 
   if (!resetOrCreated) {

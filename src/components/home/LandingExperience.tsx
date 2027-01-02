@@ -26,7 +26,7 @@ const OwnerSecretModal = dynamic(
 );
 import { THEME_OPTIONS } from '@/components/house/ui-meta';
 import { CuteTetLoader } from '@/components/ui/CuteTetLoader';
-import { MAX_HOUSE_TITLE_LENGTH, MAX_OWNER_NAME_LENGTH } from '@/lib/constants';
+import { MAX_OWNER_NAME_LENGTH } from '@/lib/constants';
 import { getHousePath } from '@/lib/house-url';
 import type { HouseTheme, PublicHouseDTO } from '@/types/house';
 
@@ -63,7 +63,6 @@ export function LandingExperience({
 
   // Create house form state
   const [ownerName, setOwnerName] = useState('');
-  const [title, setTitle] = useState('');
   const [theme, setTheme] = useState<HouseTheme>('bac');
   const [warmedThemes, setWarmedThemes] = useState<ReadonlySet<HouseTheme>>(
     () => new Set<HouseTheme>(['bac'])
@@ -135,7 +134,6 @@ export function LandingExperience({
         setCreatedHouse(null);
         setCreatedOwnerCode(null);
         setOwnerName('');
-        setTitle('');
         setCreateError(null);
       } else if (completedFlow === 'return') {
         pendingResetFlowRef.current = null;
@@ -201,7 +199,6 @@ export function LandingExperience({
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           ownerName: cleanedOwner,
-          title: title.trim() || undefined,
           theme,
           lockUntilGiaoThua: true,
         }),
@@ -508,37 +505,6 @@ export function LandingExperience({
                     value={ownerName}
                     onChange={(event) => setOwnerName(event.target.value)}
                     placeholder="Ví dụ: Minh Anh, Gia đình nhà Bơ..."
-                    className="w-full rounded-xl border border-[#f5c16c]/30 bg-[#180910]/85 px-4 py-3 text-sm text-[#fff6e5] placeholder:text-[#a88a91] focus:border-[#f5c16c] focus:outline-none focus:ring-2 focus:ring-[#f5c16c]/25"
-                  />
-                </div>
-
-                <div>
-                  <div className="mb-1.5 flex items-center justify-between">
-                    <label
-                      htmlFor="create-house-title"
-                      className="text-sm font-medium text-[#f7e7d8]"
-                    >
-                      Tên gian phòng{' '}
-                      <span className="text-xs font-normal text-[#c7a9b0]">
-                        (không bắt buộc)
-                      </span>
-                    </label>
-                    <span className="text-xs text-[#c7a9b0]">
-                      {title.length}/{MAX_HOUSE_TITLE_LENGTH}
-                    </span>
-                  </div>
-                  <input
-                    id="create-house-title"
-                    onFocus={() => anticipateCreateFlow()}
-                    type="text"
-                    maxLength={MAX_HOUSE_TITLE_LENGTH}
-                    value={title}
-                    onChange={(event) => setTitle(event.target.value)}
-                    placeholder={
-                      ownerName.trim()
-                        ? `Nhà Tết của ${ownerName.trim()}`
-                        : 'Ví dụ: Phòng khách Tết Đinh Mùi ấm áp'
-                    }
                     className="w-full rounded-xl border border-[#f5c16c]/30 bg-[#180910]/85 px-4 py-3 text-sm text-[#fff6e5] placeholder:text-[#a88a91] focus:border-[#f5c16c] focus:outline-none focus:ring-2 focus:ring-[#f5c16c]/25"
                   />
                 </div>

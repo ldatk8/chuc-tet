@@ -185,7 +185,7 @@ export async function POST(
     const updatedHouse = await House.findByIdAndUpdate(
       house._id,
       { $inc: { wishCount: 1 } },
-      { new: true }
+      { returnDocument: 'after' }
     ).lean();
 
     const wishCount = updatedHouse?.wishCount ?? house.wishCount + 1;

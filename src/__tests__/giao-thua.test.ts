@@ -3,6 +3,7 @@ import { computeMessageFontCqw } from '@/lib/card-typography';
 import {
   computeAutoPlayReadMs,
   createDemoGiaoThuaWishes,
+  isLocalRealDemoWishesEnabled,
   resolveEffectiveUnlockAt,
 } from '@/lib/giao-thua';
 import { resolvePosterLabelCollisions } from '@/lib/tet-image-export';
@@ -122,5 +123,30 @@ describe('resolvePosterLabelCollisions', () => {
         expect(overlapsX && overlapsY).toBe(false);
       }
     }
+  });
+});
+
+describe('isLocalRealDemoWishesEnabled', () => {
+  const originalFlag = process.env.TET_LOCAL_DEMO_REAL_WISHES;
+
+  afterEach(() => {
+    if (originalFlag === undefined) {
+      delete process.env.TET_LOCAL_DEMO_REAL_WISHES;
+    } else {
+      process.env.TET_LOCAL_DEMO_REAL_WISHES = originalFlag;
+    }
+  });
+
+  it('respects explicit TET_LOCAL_DEMO_REAL_WISHES=true/false', () => {
+    process.env.TET_LOCAL_DEMO_REAL_WISHES = 'true';
+    expect(isLocalRealDemoWishesEnabled()).toBe(true);
+
+    process.env.TET_LOCAL_DEMO_REAL_WISHES = 'false';
+    expect(isLocalRealDemoWishesEnabled()).toBe(false);
+  });
+
+  it('defaults to false in non-development (test/production) when unset', () => {
+    delete process.env.TET_LOCAL_DEMO_REAL_WISHES;
+    expect(isLocalRealDemoWishesEnabled()).toBe(false);
   });
 });

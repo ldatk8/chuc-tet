@@ -39,6 +39,10 @@ export function ShareModal({
     return null;
   }
 
+  const displayHouseName = ownerName?.trim()
+    ? `Nhà của ${ownerName.trim()}`
+    : houseTitle;
+
   const shareUrl =
     typeof window !== 'undefined'
       ? getHouseUrl(window.location.origin, slug, ownerName)
@@ -117,7 +121,7 @@ export function ShareModal({
             Xuân Đinh Mùi 2027
           </p>
           <p className="mb-3 truncate font-serif text-sm font-bold text-[#fff6e5]">
-            {houseTitle}
+            {displayHouseName}
           </p>
           <div className="mx-auto inline-flex rounded-2xl border-4 border-[#f5c16c]/60 bg-white p-3 shadow-inner">
             <QRCodeSVG

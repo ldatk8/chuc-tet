@@ -1,7 +1,7 @@
 import { after, NextResponse } from 'next/server';
 import { checkIsHouseOwnerWithCookie, isGoogleAuthConfigured } from '@/lib/auth';
 import { serializeHouseForViewer, serializeWishForViewer } from '@/lib/dal';
-import { resolveEffectiveUnlockAt } from '@/lib/giao-thua';
+import { isLocalRealDemoWishesEnabled, resolveEffectiveUnlockAt } from '@/lib/giao-thua';
 import { connectDB } from '@/lib/db';
 import {
   getCachedHouseSnapshot,
@@ -70,12 +70,32 @@ export async function GET(
       })
     );
 
-    const cacheControl = isOwner
-      ? 'private, no-store'
-      : 'public, s-maxage=10, stale-while-revalidate=60';
+    const previewWishes =
+      isOwner && isLocalRealDemoWishesEnabled()
+        ? wishes.map((wish) =>
+            serializeWishForViewer(wish, {
+              isOwner: true,
+              lockUntilGiaoThua: false,
+              unlockAt,
+              now,
+            })
+          )
+        : undefined;
+
+    const msUntilUnlock = unlockAt.getTime() - now.getTime();
+    const isNearOrDebugUnlock =
+      Boolean(process.env.TET_DEBUG_UNLOCK_AT || process.env.TET_DEBUG_UNLOCK) ||
+      (msUntilUnlock > -15_000 && msUntilUnlock <= 60_000);
+
+    const cacheControl =
+      isOwner || isNearOrDebugUnlock
+        ? 'private, no-store'
+        : 'public, s-maxage=10, stale-while-revalidate=60';
 
     return NextResponse.json(
-      { house: houseDto, wishes: wishDtos },
+      previewWishes
+        ? { house: houseDto, wishes: wishDtos, previewWishes }
+        : { house: houseDto, wishes: wishDtos },
       { headers: { 'Cache-Control': cacheControl } }
     );
   } catch (error) {
@@ -183,7 +203,7 @@ export async function PATCH(
         ? House.findByIdAndUpdate(
             house._id,
             { $set: updates },
-            { new: true, runValidators: true }
+            { returnDocument: 'after', runValidators: true }
           ).lean()
         : Promise.resolve(house),
       Wish.find({ houseId: house._id })

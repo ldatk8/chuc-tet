@@ -31,6 +31,7 @@ import {
   createDemoGiaoThuaWishes,
   preloadGiaoThuaAssets,
 } from '@/lib/giao-thua';
+import { setGiaoThuaSfxMuted, unlockGiaoThuaSfx } from '@/lib/giao-thua-sfx';
 import { recordVisitedHouseSlug } from '@/lib/neighborhood';
 import { TET_ITEM_MAP } from '@/lib/tet-items';
 import { computeTotalPages, getTakenFixedItems } from '@/lib/room-slots';
@@ -78,14 +79,19 @@ import { formatVietnameseDate } from './ui-meta';
 interface HouseExperienceProps {
   initialHouse: PublicHouseDTO;
   initialWishes: PublicWishDTO[];
+  initialPreviewWishes?: PublicWishDTO[];
 }
 
 export function HouseExperience({
   initialHouse,
   initialWishes,
+  initialPreviewWishes,
 }: HouseExperienceProps) {
   const [house, setHouse] = useState<PublicHouseDTO>(initialHouse);
   const [wishes, setWishes] = useState<PublicWishDTO[]>(initialWishes);
+  const [previewWishes, setPreviewWishes] = useState<PublicWishDTO[] | null>(
+    initialPreviewWishes ?? null
+  );
   const [activePage, setActivePage] = useState<number>(0);
   const [cameraPreset, setCameraPreset] = useState<CameraPresetId>('overview');
 
@@ -175,10 +181,12 @@ export function HouseExperience({
     setCinemaOpen(false);
   }, []);
 
-  const demoWishes = useMemo(
-    () => createDemoGiaoThuaWishes(house.ownerName),
-    [house.ownerName]
-  );
+  const demoWishes = useMemo(() => {
+    if (previewWishes && previewWishes.length > 0) {
+      return previewWishes;
+    }
+    return createDemoGiaoThuaWishes(house.ownerName);
+  }, [previewWishes, house.ownerName]);
 
   const launchGiaoThuaCinema = useCallback(
     (opts: {
@@ -186,6 +194,8 @@ export function HouseExperience({
       initialPhase: CinemaInitialPhase;
       liveTargetMs?: number | null;
     }) => {
+      setGiaoThuaSfxMuted(false);
+      void unlockGiaoThuaSfx();
       preloadGiaoThuaCinemaModal('imminent');
       const captured = captureSnapshotRef.current?.() ?? null;
       setRoomSnapshot(captured);
@@ -212,6 +222,7 @@ export function HouseExperience({
         const data = (await response.json()) as {
           house?: PublicHouseDTO;
           wishes?: PublicWishDTO[];
+          previewWishes?: PublicWishDTO[];
         };
         if (data.house) {
           setHouse(data.house);
@@ -219,6 +230,7 @@ export function HouseExperience({
         if (data.wishes) {
           setWishes(data.wishes);
         }
+        setPreviewWishes(data.previewWishes ?? null);
         if (toastMessage) {
           showToast(toastMessage);
         }
@@ -404,6 +416,7 @@ export function HouseExperience({
         }));
         return next;
       });
+      setPreviewWishes((prev) => (prev ? prev.filter((item) => item.id !== wishId) : prev));
       setSelectedWishId(null);
       showToast('Đã xóa lời chúc khỏi gian phòng.');
     },
@@ -1038,6 +1051,7 @@ export function HouseExperience({
           }}
           onLoggedOut={async () => {
             stopReplay();
+            setPreviewWishes(null);
             setListOpen(false);
             setShareOpen(false);
             await refreshHouseFromServer(

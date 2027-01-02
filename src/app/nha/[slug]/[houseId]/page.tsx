@@ -6,7 +6,7 @@ import { HouseExperience } from '@/components/house/HouseExperience';
 import { CuteTetLoader } from '@/components/ui/CuteTetLoader';
 import { checkIsHouseOwnerWithCookie, isGoogleAuthConfigured } from '@/lib/auth';
 import { serializeHouseForViewer, serializeWishForViewer } from '@/lib/dal';
-import { resolveEffectiveUnlockAt } from '@/lib/giao-thua';
+import { isLocalRealDemoWishesEnabled, resolveEffectiveUnlockAt } from '@/lib/giao-thua';
 import {
   getCachedHouseMetadata,
   getCachedHouseSnapshot,
@@ -15,6 +15,10 @@ import { HOUSE_SLUG_REGEX } from '@/lib/house-url';
 import { computeTotalPages } from '@/lib/room-slots';
 import { getOwnerSessionFromCookie } from '@/lib/security';
 import { buildHouseMetadata, withMetadataTimeout } from '@/lib/site-metadata';
+
+// Blocking generateMetadata (via htmlLimitedBots: /.*/ for E2EE/social OG tags)
+// intentionally defers <head> on dynamic params, so opt out of instant static-shell validation.
+export const instant = false;
 
 interface HouseRouteParams {
   slug: string;
@@ -113,11 +117,24 @@ async function HouseLoader({
     })
   );
 
+  const initialPreviewWishes =
+    isOwner && isLocalRealDemoWishesEnabled()
+      ? wishes.map((wish) =>
+          serializeWishForViewer(wish, {
+            isOwner: true,
+            lockUntilGiaoThua: false,
+            unlockAt,
+            now,
+          })
+        )
+      : undefined;
+
   return (
     <HouseExperience
       key={`${initialHouse.slug}:${initialHouse.isOwner ? 'owner' : 'guest'}`}
       initialHouse={initialHouse}
       initialWishes={initialWishes}
+      initialPreviewWishes={initialPreviewWishes}
     />
   );
 }

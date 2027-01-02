@@ -2,7 +2,6 @@
 
 import { useEffect, useState } from 'react';
 import { Check, Lock, LogOut, Settings, X } from 'lucide-react';
-import { MAX_HOUSE_TITLE_LENGTH } from '@/lib/constants';
 import { warmRoomAssetsForTheme } from '@/lib/predictive-preload';
 import type { HouseTheme, PublicHouseDTO } from '@/types/house';
 import { THEME_OPTIONS } from './ui-meta';
@@ -28,7 +27,7 @@ export function OwnerSettingsModal({
 
   return (
     <OwnerSettingsModalBody
-      key={`${house.slug}-${house.title}-${house.theme}-${house.isAcceptingWishes}`}
+      key={`${house.slug}-${house.theme}-${house.isAcceptingWishes}`}
       house={house}
       onClose={onClose}
       onUpdated={onUpdated}
@@ -43,7 +42,6 @@ function OwnerSettingsModalBody({
   onUpdated,
   onLoggedOut,
 }: Omit<OwnerSettingsModalProps, 'open'>) {
-  const [title, setTitle] = useState(house.title);
   const [theme, setTheme] = useState<HouseTheme>(house.theme);
   const [isAcceptingWishes, setIsAcceptingWishes] = useState(
     house.isAcceptingWishes
@@ -97,7 +95,6 @@ function OwnerSettingsModalBody({
           method: 'PATCH',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
-            title: title.trim() || undefined,
             theme,
             isAcceptingWishes,
           }),
@@ -163,28 +160,6 @@ function OwnerSettingsModalBody({
         </div>
 
         <form onSubmit={handleSave} className="space-y-5">
-          <div>
-            <div className="mb-1.5 flex items-center justify-between">
-              <label
-                htmlFor="settings-title-input"
-                className="text-sm font-medium text-[#f7e7d8]"
-              >
-                Tên gian phòng
-              </label>
-              <span className="text-xs text-[#c7a9b0]">
-                {title.length}/{MAX_HOUSE_TITLE_LENGTH}
-              </span>
-            </div>
-            <input
-              id="settings-title-input"
-              type="text"
-              maxLength={MAX_HOUSE_TITLE_LENGTH}
-              value={title}
-              onChange={(event) => setTitle(event.target.value)}
-              className="w-full rounded-xl border border-[#f5c16c]/30 bg-[#180910]/85 px-4 py-2.5 text-sm text-[#fff6e5] placeholder:text-[#a88a91] focus:border-[#f5c16c] focus:outline-none focus:ring-2 focus:ring-[#f5c16c]/25"
-            />
-          </div>
-
           <div>
             <p className="mb-2 text-sm font-medium text-[#f7e7d8]">
               Phong cách phòng khách Tết

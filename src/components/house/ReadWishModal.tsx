@@ -11,6 +11,7 @@ import {
   Trash2,
   X,
 } from 'lucide-react';
+import { DEFAULT_GIAO_THUA_DATE } from '@/lib/constants';
 import { loadCachedImage } from '@/lib/giao-thua';
 import { READ_CARD_SIZES, shouldAllowPreload } from '@/lib/predictive-preload';
 import {
@@ -201,7 +202,9 @@ function ReadWishModalBody({
         className="mt-[2%] leading-relaxed opacity-85"
         style={{ color: templateMeta.inkColor, fontSize: '3.1cqw' }}
       >
-        Mở lời chúc đúng 00:00 Mùng 1 Tết Đinh Mùi (06/02/2027).
+        {new Date(house.unlockAt).getTime() === DEFAULT_GIAO_THUA_DATE.getTime()
+          ? 'Mở lời chúc đúng 00:00 Mùng 1 Tết Đinh Mùi (06/02/2027).'
+          : `Mở lời chúc vào lúc ${formatVietnameseDate(house.unlockAt)}.`}
       </p>
       {!countdown.isUnlocked ? (
         <div className="mt-[4%] grid w-full grid-cols-4 gap-[2%]">

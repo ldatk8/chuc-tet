@@ -95,4 +95,13 @@ describe('site-metadata helpers', () => {
       withMetadataTimeout(Promise.reject(new Error('db down')), 100)
     ).resolves.toBeNull();
   });
+
+  it('withMetadataTimeout rethrows Next.js internal prerender errors', async () => {
+    const prerenderErr = Object.assign(new Error('prerender aborted'), {
+      digest: 'HANGING_PROMISE_REJECTION',
+    });
+    await expect(
+      withMetadataTimeout(Promise.reject(prerenderErr), 100)
+    ).rejects.toBe(prerenderErr);
+  });
 });

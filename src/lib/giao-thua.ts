@@ -9,6 +9,21 @@ import type { PublicWishDTO } from '@/types/house';
  * - `TET_DEBUG_UNLOCK=true` (or `1`): unlocks immediately (sets effective unlockAt 60s in the past).
  * - `TET_DEBUG_UNLOCK_AT=<ISO-8601>`: overrides unlock timestamp (useful to test the live 10s countdown).
  */
+/**
+ * Enables previewing real DB wishes inside the Owner's "Xem thử Giao thừa"
+ * mode on local development (or when `TET_LOCAL_DEMO_REAL_WISHES=true` is set).
+ * Always false in production unless explicitly opted-in via server env.
+ */
+export function isLocalRealDemoWishesEnabled(): boolean {
+  const explicit = process.env.TET_LOCAL_DEMO_REAL_WISHES?.trim().toLowerCase();
+  if (explicit === 'true' || explicit === '1') {
+    return true;
+  }
+  if (explicit === 'false' || explicit === '0') {
+    return false;
+  }
+  return process.env.NODE_ENV === 'development';
+}
 export function resolveEffectiveUnlockAt(
   houseUnlockAt: Date | string,
   now: Date = new Date()

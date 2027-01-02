@@ -153,7 +153,7 @@ export async function POST(
                   ...(image ? { image } : {}),
                 },
               },
-              { upsert: true, new: true }
+              { upsert: true, returnDocument: 'after' }
             ).lean();
           }
         }

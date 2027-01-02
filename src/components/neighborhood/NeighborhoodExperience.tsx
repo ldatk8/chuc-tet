@@ -269,7 +269,7 @@ export function NeighborhoodExperience({
               type="button"
               onClick={() => setSearchOpen((v) => !v)}
               aria-expanded={searchOpen}
-              aria-label="Tìm tên nhà hoặc gia chủ"
+              aria-label="Tìm tên gia chủ"
               className={`flex h-9 w-9 cursor-pointer items-center justify-center rounded-2xl border backdrop-blur-md transition active:scale-95 sm:h-10 sm:w-10 ${
                 searchOpen || searchQuery
                   ? 'border-[#ffd98a] bg-[#c83e26] text-[#fff8eb]'
@@ -322,7 +322,7 @@ export function NeighborhoodExperience({
               type="search"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Tìm tên nhà hoặc tên gia chủ..."
+              placeholder="Tìm tên gia chủ..."
               className="min-w-0 flex-1 bg-transparent text-base text-[#fff8eb] placeholder:text-[#b0a2aa] focus:outline-none sm:text-sm"
             />
             {searchQuery && (
@@ -377,7 +377,7 @@ export function NeighborhoodExperience({
               <div className="min-w-0 flex-1">
                 <div className="flex items-center justify-between gap-2">
                   <h2 className="truncate font-serif text-[15px] font-bold text-[#fff6e5] sm:text-base">
-                    {selectedHouse.title || `Nhà của ${selectedHouse.ownerName}`}{' '}
+                    Nhà của {selectedHouse.ownerName}{' '}
                     <span className="text-xs font-normal">
                       {THEME_MAP[selectedHouse.theme].blossomEmoji}
                     </span>
@@ -388,8 +388,12 @@ export function NeighborhoodExperience({
                 </div>
 
                 <p className="mt-0.5 truncate text-[11px] text-[#d8bfc4]">
-                  Gia chủ: <strong className="text-[#ffe6b3]">{selectedHouse.ownerName}</strong>
-                  {selectedHouse.isOwnHouse ? ' (Nhà của bạn)' : ''} • Cấp {selectedProgress.tier}: {selectedProgress.meta.tierName}
+                  {selectedHouse.isOwnHouse ? (
+                    <>
+                      <strong className="text-[#ffe6b3]">Nhà của bạn</strong> •{' '}
+                    </>
+                  ) : null}
+                  Cấp {selectedProgress.tier}: {selectedProgress.meta.tierName}
                 </p>
               </div>
 

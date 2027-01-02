@@ -8,6 +8,10 @@ import {
 import { getHousePath, HOUSE_SLUG_REGEX } from '@/lib/house-url';
 import { buildHouseMetadata, withMetadataTimeout } from '@/lib/site-metadata';
 
+// Blocking generateMetadata (via htmlLimitedBots: /.*/ for E2EE/social OG tags)
+// intentionally defers <head> on dynamic params, so opt out of instant static-shell validation.
+export const instant = false;
+
 export async function generateMetadata({
   params,
 }: {

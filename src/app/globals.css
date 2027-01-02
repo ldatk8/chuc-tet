@@ -379,3 +379,18 @@ dialog::backdrop {
     animation: giao-thua-banner-rise 0.65s cubic-bezier(0.22, 1, 0.36, 1) both;
   }
 }
+
+@keyframes owner-shutter-flash {
+  0% {
+    opacity: 0.72;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+
+.owner-shutter-flash {
+  @media (prefers-reduced-motion: no-preference) {
+    animation: owner-shutter-flash 0.28s ease-out forwards;
+  }
+}

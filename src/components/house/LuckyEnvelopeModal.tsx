@@ -94,6 +94,7 @@ function LuckyEnvelopeModalBody({
     CARD_TEMPLATE_MAP[recentWish?.cardTemplate ?? 'thiep-01'] ??
     CARD_TEMPLATE_MAP['thiep-01'];
   const isLightGoldCard = false;
+  const recipientLabel = ownerName?.trim() || houseTitle;
 
   return (
     <div
@@ -242,10 +243,10 @@ function LuckyEnvelopeModalBody({
                       : 'border-[#ffd98a]/30 bg-black/22 text-[#fff4e4]'
                   }`}
                 >
-                  {houseTitle && (
+                  {recipientLabel && (
                     <p>
                       <span className="opacity-75">Thân gửi: </span>
-                      <strong className="font-semibold">{houseTitle}</strong>
+                      <strong className="font-semibold">{recipientLabel}</strong>
                     </p>
                   )}
                   {recentWish && (

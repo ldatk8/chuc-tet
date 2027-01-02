@@ -14,6 +14,7 @@ import Image from 'next/image';
 import { Canvas, useFrame, useThree } from '@react-three/fiber';
 import * as THREE from 'three';
 import { ROOM_SLOTS } from '@/lib/room-slots';
+import { configureThreeConsole } from './configure-three-console';
 import { RoomStructure, isRoomThemeWarmed } from './RoomStructure';
 import { TetItemMesh } from './TetItemMesh';
 import { getStudioEnvironmentMap } from './textures';
@@ -23,6 +24,8 @@ import type {
   Room3DProps,
   RoomSnapshotCaptureFn,
 } from './types';
+
+configureThreeConsole();
 
 const CAMERA_FOV_DEG = 22;
 const INTRO_BADGE_PEEK_MS = 2800;

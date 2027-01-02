@@ -11,6 +11,7 @@ import {
 } from 'react';
 import { Canvas, useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
+import { configureThreeConsole } from '@/components/room3d/configure-three-console';
 import { getStudioEnvironmentMap } from '@/components/room3d/textures';
 import {
   DINH_LANG_CENTER,
@@ -48,6 +49,8 @@ interface TownCameraState {
   isDragging: boolean;
 }
 
+configureThreeConsole();
+
 const TOWN_FOV_DEG = 36;
 const TOWN_AZIMUTH_RAD = 0.14;
 
@@ -77,7 +80,6 @@ function TownCameraAndHoverBridge({
   ctrlRef,
   keyLightRef,
   hearthLightRef,
-  tooltipElRef,
   labelElsRef,
   onWindowCenterChange,
 }: {
@@ -89,7 +91,6 @@ function TownCameraAndHoverBridge({
   ctrlRef: MutableRefObject<TownCameraState>;
   keyLightRef: MutableRefObject<THREE.DirectionalLight | null>;
   hearthLightRef: MutableRefObject<THREE.PointLight | null>;
-  tooltipElRef: MutableRefObject<HTMLDivElement | null>;
   labelElsRef: MutableRefObject<Map<string, HTMLButtonElement>>;
   onWindowCenterChange: (cx: number, cz: number) => void;
 }) {
@@ -97,13 +98,6 @@ function TownCameraAndHoverBridge({
   const projVec = useMemo(() => new THREE.Vector3(), []);
   const worldVec = useMemo(() => new THREE.Vector3(), []);
 
-  const hoveredEntry = useMemo(
-    () =>
-      hoveredSlug
-        ? plottedHouses.find((p) => p.house.slug === hoveredSlug) ?? null
-        : null,
-    [plottedHouses, hoveredSlug]
-  );
 
   const bounds = useMemo(() => {
     let minX = Math.min(-22, DINH_LANG_CENTER.x - 6);
@@ -284,53 +278,6 @@ function TownCameraAndHoverBridge({
       }
     }
 
-    // Desktop mouse hover tooltip above owner badge
-    const tooltipEl = tooltipElRef.current;
-    if (tooltipEl) {
-      if (!hoveredEntry || ctrl.isDragging) {
-        if (tooltipEl.style.opacity !== '0') {
-          tooltipEl.style.opacity = '0';
-        }
-      } else {
-        const anchorY = getRoofLabelAnchorY(hoveredEntry.tier);
-        projVec.set(hoveredEntry.plot.x, anchorY, hoveredEntry.plot.z);
-        projVec.project(camera);
-
-        if (projVec.z < -1 || projVec.z > 1) {
-          tooltipEl.style.opacity = '0';
-        } else {
-          const rawPx = (projVec.x * 0.5 + 0.5) * size.width;
-          const rawPy = (-projVec.y * 0.5 + 0.5) * size.height - 32;
-          const px = THREE.MathUtils.clamp(
-            rawPx,
-            90,
-            Math.max(90, size.width - 90)
-          );
-          const py = THREE.MathUtils.clamp(
-            rawPy,
-            68,
-            Math.max(68, size.height - 150)
-          );
-
-          tooltipEl.style.opacity = '1';
-          tooltipEl.style.transform = `translate3d(${px.toFixed(1)}px, ${py.toFixed(1)}px, 0) translate(-50%, -100%)`;
-
-          const displayName =
-            hoveredEntry.house.title.trim() ||
-            `Nhà của ${hoveredEntry.house.ownerName}`;
-          const stateKey = `${hoveredEntry.house.slug}:${displayName}:${hoveredEntry.house.wishCount}`;
-          if (tooltipEl.dataset.stateKey !== stateKey) {
-            tooltipEl.dataset.stateKey = stateKey;
-            const titleNode = tooltipEl.querySelector('[data-role="title"]');
-            const countNode = tooltipEl.querySelector('[data-role="count"]');
-            if (titleNode) titleNode.textContent = displayName;
-            if (countNode) {
-              countNode.textContent = `🧧 ${hoveredEntry.house.wishCount}`;
-            }
-          }
-        }
-      }
-    }
 
     const snapX = Math.round(ctrl.currentX / 10) * 10;
     const snapZ = Math.round(ctrl.currentZ / 10) * 10;
@@ -427,7 +374,6 @@ export function NeighborhoodCanvas({
   const hasUserSelectedRef = useRef(false);
   const keyLightRef = useRef<THREE.DirectionalLight | null>(null);
   const hearthLightRef = useRef<THREE.PointLight | null>(null);
-  const tooltipElRef = useRef<HTMLDivElement | null>(null);
   const labelElsRef = useRef<Map<string, HTMLButtonElement>>(new Map());
   const labelPointerDownRef = useRef<{ x: number; y: number } | null>(null);
 
@@ -720,7 +666,6 @@ export function NeighborhoodCanvas({
           ctrlRef={ctrlRef}
           keyLightRef={keyLightRef}
           hearthLightRef={hearthLightRef}
-          tooltipElRef={tooltipElRef}
           labelElsRef={labelElsRef}
           onWindowCenterChange={handleWindowCenterChange}
         />
@@ -788,23 +733,6 @@ export function NeighborhoodCanvas({
             </button>
           );
         })}
-      </div>
-
-      {/* Crisp Hover House-Name Tooltip (desktop mouse hover, positioned above owner badge) */}
-      <div
-        ref={tooltipElRef}
-        role="tooltip"
-        style={{ opacity: 0 }}
-        className="pointer-events-none absolute top-0 left-0 z-30 flex items-center gap-2 rounded-2xl border border-[#ffd98a]/75 bg-[#241019]/95 px-3 py-1.5 text-xs font-semibold text-[#fff8eb] shadow-[0_10px_28px_rgba(0,0,0,0.55)] backdrop-blur-md transition-opacity duration-150 will-change-transform"
-      >
-        <span
-          data-role="title"
-          className="max-w-[210px] truncate font-serif text-[13px] font-bold text-[#ffe8b3]"
-        />
-        <span
-          data-role="count"
-          className="shrink-0 rounded-full bg-[#c83e26] px-2 py-0.5 text-[10.5px] font-bold text-[#fff8eb]"
-        />
       </div>
     </div>
   );

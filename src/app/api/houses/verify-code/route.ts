@@ -187,7 +187,7 @@ export async function POST(req: Request): Promise<NextResponse> {
                   ...(image ? { image } : {}),
                 },
               },
-              { upsert: true, new: true }
+              { upsert: true, returnDocument: 'after' }
             ).lean();
           }
         }
